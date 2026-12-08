@@ -140,8 +140,9 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
 }
 
 export async function gibCreateDraft(packedSession: string, p: any) {
-  const ettn = globalThis.crypto.randomUUID();
+    const ettn = globalThis.crypto.randomUUID().toUpperCase();
   const payload = {
+    ettn,
     faturaUuid: ettn,
     belgeNumarasi: '',
     faturaTarihi: p.tarih,
