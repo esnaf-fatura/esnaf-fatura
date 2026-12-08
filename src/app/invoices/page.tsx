@@ -86,7 +86,7 @@ export default function NewInvoicePage() {
     setGibLoading(false);
   };
 
-    const handleCopyOldInvoice = async (oldInv: any) => {
+      const handleCopyOldInvoice = async (oldInv: any) => {
     const ettn = oldInv.ettn || oldInv.faturaUuid;
     if (!ettn) return alert("Fatura kimliği (ETTN) bulunamadı.");
     setGibLoading(true);
@@ -106,19 +106,19 @@ export default function NewInvoicePage() {
         if (Array.isArray(d.malHizmetTable) && d.malHizmetTable.length > 0) {
           setItems(d.malHizmetTable.map((m: any) => ({
             description: m.malHizmet || "Hizmet Bedeli",
-            quantity: Number(m.miktar) || 1,
-            unit_price: Number(m.birimFiyat) || 0,
+            quantity: Number(String(m.miktar || "1").replace(",", ".")) || 1,
+            unit_price: Number(String(m.birimFiyat || "0").replace(",", ".")) || 0,
             kdv_rate: Number(m.kdvOrani) || 20
           })));
         }
         setShowHistory(false);
-        alert("Eski fatura tüm kalemleri ve müşteri bilgileriyle forma aktarıldı!");
       }
     } catch (err: any) {
       alert("Detay alınamadı: " + err.message);
     }
     setGibLoading(false);
   };
+
 
   const handleLookupVkn = async () => {
     if (!recipientVkn || recipientVkn.length < 10) return alert("Geçerli bir 10 haneli VKN veya 11 haneli TCKN girin.");
@@ -264,23 +264,59 @@ export default function NewInvoicePage() {
     setLoading(false);
   };
 
-  const handleSaveDraftLocal = async (e: React.FormEvent) => {
+    const handleSaveDraftLocal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCustomerId) return alert("Yerel taslak için listeden müşteri seçin.");
+    let custId = selectedCustomerId;
+
+    if (!custId) {
+      if (!recipientVkn || !recipientTitle) {
+        return alert("Lütfen listeden müşteri seçin veya VKN ve Unvan alanlarını doldurun.");
+      }
+      setLoading(true);
+      try {
+        const existing = customers.find(c => c.tax_number === recipientVkn.trim());
+        if (existing) {
+          custId = String(existing.id);
+        } else {
+          const cRes = await fetch("/api/customers", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: recipientTitle.trim(),
+              company_name: recipientTitle.trim(),
+              tax_number: recipientVkn.trim(),
+              tax_office: recipientVd.trim()
+            })
+          });
+          const cData = await cRes.json();
+          if (cData.id || cData.customer?.id) {
+            custId = String(cData.id || cData.customer.id);
+            setSelectedCustomerId(custId);
+          } else {
+            setLoading(false);
+            return alert("Müşteri otomatik kaydedilemedi: " + (cData.error || ""));
+          }
+        }
+      } catch (err: any) {
+        setLoading(false);
+        return alert("Müşteri kayıt hatası: " + err.message);
+      }
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/invoices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customer_id: selectedCustomerId, notes, total_matrah: totalMatrah, total_kdv: totalKdv, total_amount: totalAmount,
+          customer_id: custId, notes, total_matrah: totalMatrah, total_kdv: totalKdv, total_amount: totalAmount,
           items: items.map((item, idx) => ({
             ...item, line_matrah: matrahlar[idx], line_kdv_amount: kdvler[idx], line_total_amount: matrahlar[idx] + kdvler[idx]
           }))
         })
       });
       const data = await res.json();
-      if (data.success) alert("Yerel taslak kaydedildi!");
+      if (data.success) alert("Müşteri rehbere eklendi ve yerel taslak başarıyla kaydedildi!");
       else alert("Hata: " + data.error);
     } catch (err: any) { alert("Hata: " + err.message); }
     setLoading(false);
