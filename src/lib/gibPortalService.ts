@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 
-const GIB_BASE_URL = 'https://efatura.gov.tr';
+const GIB_BASE_URL = 'https://earsivportal.efatura.gov.tr';
 
 const defaultHeaders: Record<string, string> = {
   'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
@@ -9,15 +9,15 @@ const defaultHeaders: Record<string, string> = {
   'Referer': `${GIB_BASE_URL}/intragiris.html`,
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
 };
-
 async function safeJson(res: Response) {
   const text = await res.text();
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error('GİB e-Arşiv Portal sunucuları şu an yoğun veya bakımda. Lütfen 1-2 dakika sonra tekrar deneyin.');
+    throw new Error(`GİB HTTP ${res.status}: ${text.replace(/<[^>]+>/g, ' ').trim().slice(0, 110)}`);
   }
 }
+
 
 function packSession(token: string, cookie: string): string {
   return cookie ? `${token}|||${cookie}` : token;

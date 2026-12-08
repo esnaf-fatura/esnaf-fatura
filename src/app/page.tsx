@@ -211,7 +211,7 @@ export default function EsnafMobilHome() {
       const d = await res.json();
       if (!d.success) throw new Error(d.error);
       if (sadeceTaslak) {
-                setPreviewInvoice({
+                setPreviewInvoice({draftHtml: d.draftHtml || "",
           ettn: d.ettn,
           tarih,
           aliciTitle: aliciTitle || "Müşteri",
@@ -294,32 +294,17 @@ export default function EsnafMobilHome() {
             </form>
           </div>
         )}
-        {previewInvoice && (
-          <div style={{ background: "#fff", border: "2px solid #2563eb", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 4px 14px rgba(37,99,235,.15)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: "8px", marginBottom: "10px" }}>
-              <b style={{ color: "#1e3a8a", fontSize: "15px" }}>GİB Fatura Taslak Önizlemesi</b>
-              <button type="button" onClick={() => setPreviewInvoice(null)} style={{ background: "none", border: "none", color: "#dc2626", fontWeight: 800, cursor: "pointer" }}>Kapat</button>
+                {previewInvoice && (
+          <div style={{ background: "#fff", border: "2px solid #1e3a8a", borderRadius: "16px", padding: "12px", marginBottom: "14px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <b style={{ color: "#1e3a8a", fontSize: "14px" }}>GİB Portal Fatura Görünümü</b>
+              <button type="button" onClick={() => setPreviewInvoice(null)} style={{ background: "none", border: "none", color: "#dc2626", fontWeight: 800, cursor: "pointer" }}>Kapat ✕</button>
             </div>
-            <div style={{ fontSize: "13px", marginBottom: "8px" }}>
-              <div><b>Alıcı:</b> {previewInvoice.aliciTitle} ({previewInvoice.vkn})</div>
-              <div><b>Tarih:</b> {previewInvoice.tarih}</div>
-            </div>
-            <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "10px", marginBottom: "10px", fontSize: "12px" }}>
-              {previewInvoice.kalemler.map((k: any, i: number) => (
-                <div key={i} style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #cbd5e1", padding: "4px 0" }}>
-                  <span>{i + 1}. {k.malHizmet} ({k.miktar} × {k.birimFiyat} TL)</span>
-                  <b>{k.fiyat} TL</b>
-                </div>
-              ))}
-            </div>
-            <div style={{ fontSize: "13px", textAlign: "right", marginBottom: "10px" }}>
-              <div>Matrah: <b>{previewInvoice.matrah.toFixed(2)} TL</b> | KDV: <b>{previewInvoice.kdv.toFixed(2)} TL</b></div>
-              {previewInvoice.tev > 0 && <div style={{ color: "#d97706" }}>Tevkifat: <b>-{previewInvoice.tev.toFixed(2)} TL</b></div>}
-              <div style={{ fontSize: "17px", color: "#16a34a", fontWeight: 900 }}>Ödenecek: {previewInvoice.odenecek.toFixed(2)} TL</div>
-            </div>
-            <button type="button" onClick={() => { setPreviewInvoice(null); faturaKes(false); }} style={{ width: "100%", padding: "12px", border: "none", borderRadius: "10px", background: "#16a34a", color: "#fff", fontWeight: 800, fontSize: "15px", cursor: "pointer" }}>Kontrol Ettim, Onayla ve SMS Gönder</button>
+            <iframe srcDoc={previewInvoice.draftHtml} style={{ width: "100%", height: "440px", border: "1px solid #cbd5e1", borderRadius: "8px", background: "#fff", marginBottom: "10px" }} title="GİB Orijinal Taslak" />
+            <button type="button" onClick={() => { setPreviewInvoice(null); faturaKes(false); }} style={{ width: "100%", padding: "14px", border: "none", borderRadius: "10px", background: "#16a34a", color: "#fff", fontWeight: 800, fontSize: "15px", cursor: "pointer" }}>Kontrol Ettim, Onayla ve SMS Gönder</button>
           </div>
         )}
+
 
         {tab === "Kes" && (
           <div>

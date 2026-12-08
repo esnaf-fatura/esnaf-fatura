@@ -1,24 +1,35 @@
 import { NextResponse } from 'next/server';
-import { gibLogin, gibCreateDraft, gibGetPhoneAndSendSms, gibConfirmSms } from '@/lib/gibPortalService';
+import { gibLogin, gibCreateDraft, gibGetPhoneAndSendSms, gibConfirmSms, gibDispatch } from '@/lib/gibPortalService';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
 
-    // AŞAMA 2: SMS Kodu Geldiyse Onayla ve Resmileştir
     if (body.action === 'confirm_sms') {
       const { token, smsSifre, oid, ettn } = body;
       const result = await gibConfirmSms(token, smsSifre, oid, ettn);
       return NextResponse.json({ success: true, ettn, result });
     }
 
-    // AŞAMA 1: Taslak Oluştur (onlyDraft ise SMS gönderme!)
     const { gibUser, gibPass, invoice, onlyDraft } = body;
     const token = await gibLogin(gibUser, gibPass);
     const ettn = await gibCreateDraft(token, invoice);
 
     if (onlyDraft) {
-      return NextResponse.json({ success: true, token, ettn, onlyDraft: true });
+      let htmlRes = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GOSTER', 'RG_BASITFATURA', {
+        ettn,
+        onayDurumu: 'Onaylanmadı'
+      }).catch(() => null);
+
+      if (!htmlRes) {
+        htmlRes = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GOSTER', 'RG_BASITTASLAKLAR', {
+          ettn,
+          onayDurumu: 'Onaylanmadı'
+        }).catch(() => null);
+      }
+
+      const draftHtml = typeof htmlRes === 'string' ? htmlRes : (htmlRes?.data || '');
+      return NextResponse.json({ success: true, token, ettn, onlyDraft: true, draftHtml });
     }
 
     const smsInfo = await gibGetPhoneAndSendSms(token);
