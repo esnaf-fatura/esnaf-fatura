@@ -149,7 +149,7 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     paraBirimi: 'TRY',
     dovzTLkur: '0',
     faturaTipi: p.faturaTipi || 'SATIS',
-    hangiTip: 'EARSIV5000/30000',
+    hangiTip: '5000/30000',
     vknTckn: p.vknTckn,
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
@@ -174,7 +174,11 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     fisNo: '', fisTarihi: '', fisSaati: ' ', fisTipi: ' ', zRaporNo: '', okcSeriNo: ''
   };
 
-  await gibDispatch(packedSession, 'EARSIV_PORTAL_FATURA_OLUSTUR', 'RG_BASITFATURA', payload);
+  const res = await gibDispatch(packedSession, 'EARSIV_PORTAL_FATURA_OLUSTUR', 'RG_BASITFATURA', payload);
+  const msg = typeof res === 'string' ? res : JSON.stringify(res || '');
+  if (!msg.toLowerCase().includes('başarı')) {
+    throw new Error(`GİB Taslak Oluşturamadı: ${msg}`);
+  }
   return ettn;
 }
 
