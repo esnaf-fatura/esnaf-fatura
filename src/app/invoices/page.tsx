@@ -234,6 +234,37 @@ export default function EsnafMobilHome() {
     } catch (err: any) { alert("SMS Hatası: " + err.message); }
     setLoading(false);
   };
+  const acGibPdf = async (inv: any) => {
+    const ettn = inv.ettn || inv.faturaUuid;
+    if (!ettn) return alert("Fatura kimliği bulunamadı.");
+    setHistLoading(true);
+    try {
+      const res = await fetch("/api/gib/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gibUser, gibPass, ettn, onayDurumu: inv.onayDurumu || "Onaylandı" })
+      });
+      const d = await res.json();
+      if (!d.success) throw new Error(d.error);
+      const win = window.open("", "_blank");
+      if (win) {
+        win.document.write(d.html + `<script>setTimeout(()=>window.print(), 600);</script>`);
+        win.document.close();
+      }
+    } catch (err: any) {
+      alert("PDF Hatası: " + err.message);
+    }
+    setHistLoading(false);
+  };
+
+  const paylasWhatsapp = (inv: any) => {
+    const alici = inv.aliciUnvanAdSoyad || inv.aliciUnvan || "Sayın Müşterimiz";
+    const tarih = inv.belgeTarihi || new Date().toLocaleDateString("tr-TR");
+    const tutar = inv.odenecekTutar || "";
+    const no = inv.belgeNumarasi || "";
+    const mesaj = `Sayın ${alici},\n${tarih} tarihli ${no ? no + " nolu " : ""}e-Arşiv faturanız (${tutar} TL) düzenlenmiştir.\nİyi çalışmalar dileriz.`;
+    window.open("https://wa.me" + encodeURIComponent(mesaj), "_blank");
+  };
 
   return (
     <div style={{ minHeight: "100vh", background: "#f1f5f9", color: "#0f172a", fontFamily: "sans-serif" }}>
@@ -373,7 +404,12 @@ export default function EsnafMobilHome() {
             {history.length === 0 ? <p style={{ fontSize: "14px", color: "#64748b" }}>Kayıtlı fatura bulunamadı. Yenile butonuna basın.</p> : history.map((inv, i) => (
               <div key={i} style={{ borderBottom: "1px solid #e2e8f0", padding: "10px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                 <div><b style={{ fontSize: "13px" }}>{inv.aliciUnvanAdSoyad || inv.aliciVknTckn}</b><div style={{ fontSize: "12px", color: "#64748b" }}>{inv.belgeTarihi} • {inv.odenecekTutar} TL</div></div>
-                <button type="button" onClick={() => yenidenKes(inv)} style={{ background: "#2563eb", color: "#fff", border: "none", padding: "8px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}>Yeniden Kes</button>
+                <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  <button type="button" onClick={() => acGibPdf(inv)} style={{ background: "#0f172a", color: "#fff", border: "none", padding: "7px 9px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>PDF</button>
+                  <button type="button" onClick={() => paylasWhatsapp(inv)} style={{ background: "#16a34a", color: "#fff", border: "none", padding: "7px 9px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>WP</button>
+                  <button type="button" onClick={() => yenidenKes(inv)} style={{ background: "#2563eb", color: "#fff", border: "none", padding: "7px 9px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>Yeniden Kes</button>
+                </div>
+
               </div>
             ))}
           </div>
