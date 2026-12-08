@@ -103,6 +103,17 @@ export default function EsnafMobilHome() {
       localStorage.setItem("esnaffatura_gib_pass", gibPass.trim());
       localStorage.setItem("esnaffatura_regime", taxRegime);
       localStorage.setItem("esnaffatura_plaka", plakaNot.trim());
+            const regRes = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "register_login", gibUser: gibUser.trim(), title: plakaNot })
+      });
+      const regData = await regRes.json();
+      if (regData.subscriber && new Date(regData.subscriber.expires_at) < new Date()) {
+        setGibConnected(false);
+        return setAyarMsg("❌ 7 günlük deneme veya yıllık abonelik süreniz dolmuştur. Yenileme için destek hattıyla iletişime geçin.");
+      }
+
       setGibConnected(true); setAyarMsg("✅ GİB Portal doğrulandı ve cihaza kaydedildi!");
     } catch (err: any) { setAyarMsg("❌ " + err.message); }
   };
