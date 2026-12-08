@@ -142,7 +142,6 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
 export async function gibCreateDraft(packedSession: string, p: any) {
     const ettn = crypto.randomUUID().toLowerCase();
   const payload = {
-    ettn,
     faturaUuid: ettn,
     belgeNumarasi: '',
     faturaTarihi: p.tarih,
@@ -150,13 +149,13 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     paraBirimi: 'TRY',
     dovzTLkur: '0',
     faturaTipi: p.faturaTipi || 'SATIS',
-        hangiTip: Number(p.odenecekTutar) > 5000/30000 ? 'EARSIV' : '5000/30000',
+        hangiTip: '5000/30000',
     vknTckn: p.vknTckn,
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
     aliciSoyadi: p.aliciSoyadi || '',
     binaAdi: '', binaNo: '', kapiNo: '', kasabaKoy: '',
-    vergiDairesi: p.vergiDairesi || '',
+        vergiDairesi: p.vergiDairesi || 'MERKEZ',
     ulke: 'Türkiye',
     bulvarcaddesokak: p.adres || '',
     mahalleSemtIlce: '', sehir: ' ', postaKodu: '', tel: '', fax: '', eposta: '', websitesi: '',
