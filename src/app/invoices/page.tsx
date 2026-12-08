@@ -2,423 +2,294 @@
 
 import { useState, useEffect } from "react";
 
-interface Customer { id: number; name: string; company_name?: string; tax_number: string; }
-interface InvoiceItem { description: string; quantity: number; unit_price: number; kdv_rate: number; }
+const KATALOG = {
+  yuk: [
+    { ad: "Yük Taşıma Hizmeti", kdv: 20, tevOran: 0.2, tevKod: "624" },
+    { ad: "Şehir İçi Nakliye", kdv: 20, tevOran: 0.2, tevKod: "624" },
+    { ad: "Ticari Reklam Hizmeti", kdv: 20, tevOran: 0.3, tevKod: "627" }
+  ],
+  yolcu: [
+    { ad: "Yolcu Taşıma Hizmeti", kdv: 20, tevOran: 0, tevKod: "" },
+    { ad: "Taksi Yolcu Taşıma", kdv: 20, tevOran: 0, tevKod: "" },
+    { ad: "Öğrenci Taşıma Servisi", kdv: 10, tevOran: 0.5, tevKod: "614" },
+    { ad: "Personel Servis Hizmeti", kdv: 20, tevOran: 0.5, tevKod: "614" }
+  ]
+};
 
-export default function NewInvoicePage() {
-  const [gibUser, setGibUser] = useState<string>("");
-  const [gibPass, setGibPass] = useState<string>("");
-  const [gibConnected, setGibConnected] = useState<boolean>(false);
-  const [gibLoading, setGibLoading] = useState<boolean>(false);
+export default function EsnafMobilHome() {
+  const [tab, setTab] = useState<"Kes" | "Gecmis" | "Ayar">("Kes");
+  const [gibUser, setGibUser] = useState("");
+  const [gibPass, setGibPass] = useState("");
+  const [taxRegime, setTaxRegime] = useState<"gercek" | "basit">("gercek");
+  const [plakaNot, setPlakaNot] = useState("");
+  const [ayarMsg, setAyarMsg] = useState("");
+  const [gibConnected, setGibConnected] = useState(false);
 
-  const [gibHistory, setGibHistory] = useState<any[]>([]);
-  const [showHistory, setShowHistory] = useState<boolean>(false);
+  const [vkn, setVkn] = useState("");
+  const [aliciTitle, setAliciTitle] = useState("");
+  const [aliciVd, setAliciVd] = useState("");
+  const [aliciStatus, setAliciStatus] = useState("");
 
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
-  const [recipientVkn, setRecipientVkn] = useState<string>("");
-  const [recipientTitle, setRecipientTitle] = useState<string>("");
-  const [recipientVd, setRecipientVd] = useState<string>("");
+  const [grup, setGrup] = useState<"yuk" | "yolcu">("yuk");
+  const [idx, setIdx] = useState(0);
+  const [calcMode, setCalcMode] = useState<"total" | "qty">("total");
+  const [rawAmount, setRawAmount] = useState("");
+  const [qty, setQty] = useState("10");
+  const [unitPrice, setUnitPrice] = useState("");
+  const [kdvDahil, setKdvDahil] = useState(true);
+  const [pay, setPay] = useState<"nakit" | "kart" | "havale">("nakit");
 
-  const [notes, setNotes] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
-  const [items, setItems] = useState<InvoiceItem[]>([
-    { description: "", quantity: 1, unit_price: 0, kdv_rate: 20 }
-  ]);
-
+  const [history, setHistory] = useState<any[]>([]);
+  const [histLoading, setHistLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [smsStep, setSmsStep] = useState<{ token: string; ettn: string; oid: string; maskedPhone: string } | null>(null);
-  const [smsCode, setSmsCode] = useState<string>("");
+  const [smsCode, setSmsCode] = useState("");
 
   useEffect(() => {
-    fetch("/api/customers").then(res => res.json()).then(data => setCustomers(data || [])).catch(console.error);
-    const savedUser = localStorage.getItem("esnaffatura_gib_user");
-    const savedPass = localStorage.getItem("esnaffatura_gib_pass");
-    if (savedUser && savedPass) {
-      setGibUser(savedUser);
-      setGibPass(savedPass);
-      setGibConnected(true);
-    }
+    const u = localStorage.getItem("esnaffatura_gib_user") || "";
+    const p = localStorage.getItem("esnaffatura_gib_pass") || "";
+    const r = (localStorage.getItem("esnaffatura_regime") as "gercek" | "basit") || "gercek";
+    const plk = localStorage.getItem("esnaffatura_plaka") || "";
+    setGibUser(u); setGibPass(p); setTaxRegime(r); setPlakaNot(plk);
+    if (u && p) setGibConnected(true);
   }, []);
+  const h = KATALOG[grup][idx] || KATALOG[grup][0];
+  const isKurumsal = vkn.trim().length === 10;
+  const isBasit = taxRegime === "basit";
+  const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-  const handleGibLogin = async (e: React.FormEvent) => {
+  const raw = calcMode === "qty" ? r2((Number(qty) || 1) * (Number(unitPrice) || 0)) : r2(Number(rawAmount) || 0);
+  const matrah = isBasit ? raw : r2(kdvDahil ? raw / (1 + h.kdv / 100) : raw);
+  const kdv = isBasit ? 0 : r2(matrah * (h.kdv / 100));
+  const kdvToplam = r2(matrah + kdv);
+  const tevAktif = !isBasit && h.tevOran > 0 && isKurumsal && kdvToplam > 12000;
+  const tev = tevAktif ? r2(kdv * h.tevOran) : 0;
+  const odenecek = r2(kdvToplam - tev);
+
+  const sorgulaVkn = async (targetVkn?: string) => {
+    const q = (targetVkn ?? vkn).trim();
+    if (q.length < 10) return;
+    if (!gibUser || !gibPass) { setAliciStatus("Önce Ayarlar sekmesinden GİB bilgilerinizi girin."); return; }
+    setAliciStatus("GİB Portal sorgulanıyor...");
+    try {
+      const res = await fetch("/api/gib/recipient", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser, gibPass, vkn: q }) });
+      const d = await res.json();
+      if (d.success && d.recipient) {
+        const title = d.recipient.unvan || `${d.recipient.adi || ""} ${d.recipient.soyadi || ""}`.trim() || "Müşteri";
+        setAliciTitle(title); setAliciVd(d.recipient.vergiDairesi || ""); setAliciStatus(`✅ ${title}`);
+      } else { setAliciStatus("Kayıt bulunamadı (Manuel kesebilirsiniz)"); }
+    } catch { setAliciStatus("GİB sorgu bağlantısı kurulamadı."); }
+  };
+
+  const ayarKaydet = async (e: React.FormEvent) => {
     e.preventDefault();
-    setGibLoading(true);
+    setAyarMsg("GİB e-Arşiv Portal bağlantısı test ediliyor...");
     try {
-      const res = await fetch("/api/gib/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gibUser, gibPass })
-      });
-      const data = await res.json();
-      if (data.success) {
-        localStorage.setItem("esnaffatura_gib_user", gibUser.trim());
-        localStorage.setItem("esnaffatura_gib_pass", gibPass.trim());
-        setGibConnected(true);
-        alert("GİB e-Arşiv Portal bağlantısı başarılı! Bilgileriniz güvenli şekilde kaydedildi.");
-      } else {
-        alert("GİB Giriş Hatası: " + data.error);
-      }
-    } catch (err: any) {
-      alert("Bağlantı hatası: " + err.message);
-    }
-    setGibLoading(false);
+      const res = await fetch("/api/gib/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser, gibPass }) });
+      const d = await res.json();
+      if (!d.success) throw new Error(d.error);
+      localStorage.setItem("esnaffatura_gib_user", gibUser.trim());
+      localStorage.setItem("esnaffatura_gib_pass", gibPass.trim());
+      localStorage.setItem("esnaffatura_regime", taxRegime);
+      localStorage.setItem("esnaffatura_plaka", plakaNot.trim());
+      setGibConnected(true); setAyarMsg("✅ GİB Portal doğrulandı ve cihaza kaydedildi!");
+    } catch (err: any) { setAyarMsg("❌ " + err.message); }
   };
 
-  const handleFetchHistory = async () => {
-    if (!gibUser || !gibPass) return alert("Önce GİB Portal girişi yapmalısınız.");
-    setGibLoading(true);
+  const yukleGecmis = async () => {
+    if (!gibUser || !gibPass) return;
+    setHistLoading(true);
     try {
-      const res = await fetch("/api/gib/history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gibUser, gibPass })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setGibHistory(data.invoices || []);
-        setShowHistory(true);
-      } else {
-        alert("Geçmiş faturalar alınamadı: " + data.error);
-      }
-    } catch (err: any) {
-      alert("Hata: " + err.message);
-    }
-    setGibLoading(false);
+      const res = await fetch("/api/gib/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser, gibPass }) });
+      const d = await res.json();
+      if (d.success) setHistory(d.invoices || []);
+    } catch {}
+    setHistLoading(false);
   };
-
-      const handleCopyOldInvoice = async (oldInv: any) => {
-    const ettn = oldInv.ettn || oldInv.faturaUuid;
-    if (!ettn) return alert("Fatura kimliği (ETTN) bulunamadı.");
-    setGibLoading(true);
+  const yenidenKes = async (inv: any) => {
+    const ettn = inv.ettn || inv.faturaUuid;
+    if (!ettn) return;
+    setHistLoading(true);
     try {
-      const res = await fetch("/api/gib/history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gibUser, gibPass, action: "detail", ettn })
-      });
-      const data = await res.json();
-      if (data.success && data.detail) {
-        const d = data.detail;
-        setRecipientVkn(d.vknTckn || "");
-        setRecipientTitle(d.aliciUnvan || `${d.aliciAdi || ""} ${d.aliciSoyadi || ""}`.trim());
-        setRecipientVd(d.vergiDairesi || "");
-        setNotes(d.not || "");
-        if (Array.isArray(d.malHizmetTable) && d.malHizmetTable.length > 0) {
-          setItems(d.malHizmetTable.map((m: any) => ({
-            description: m.malHizmet || "Hizmet Bedeli",
-            quantity: Number(String(m.miktar || "1").replace(",", ".")) || 1,
-            unit_price: Number(String(m.birimFiyat || "0").replace(",", ".")) || 0,
-            kdv_rate: Number(m.kdvOrani) || 20
-          })));
-        }
-        setShowHistory(false);
+      const res = await fetch("/api/gib/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser, gibPass, action: "detail", ettn }) });
+      const d = await res.json();
+      if (d.success && d.detail) {
+        const det = d.detail;
+        setVkn(det.vknTckn || "");
+        const title = det.aliciUnvan || `${det.aliciAdi || ""} ${det.aliciSoyadi || ""}`.trim();
+        setAliciTitle(title); setAliciVd(det.vergiDairesi || ""); setAliciStatus(`✅ ${title}`);
+        const toplam = Number(String(det.odenecekTutar || "0").replace(",", "."));
+        if (toplam > 0) { setCalcMode("total"); setKdvDahil(true); setRawAmount(String(toplam)); }
+        setTab("Kes");
       }
-    } catch (err: any) {
-      alert("Detay alınamadı: " + err.message);
-    }
-    setGibLoading(false);
+    } catch {}
+    setHistLoading(false);
   };
 
-
-  const handleLookupVkn = async () => {
-    if (!recipientVkn || recipientVkn.length < 10) return alert("Geçerli bir 10 haneli VKN veya 11 haneli TCKN girin.");
-    if (!gibUser || !gibPass) return alert("Önce üstten GİB Portal girişi yapın.");
-    setGibLoading(true);
-    try {
-      const res = await fetch("/api/gib/recipient", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gibUser, gibPass, vkn: recipientVkn })
-      });
-      const data = await res.json();
-      if (data.success && data.recipient) {
-        const r = data.recipient;
-        const fullTitle = r.unvan || `${r.adi || ""} ${r.soyadi || ""}`.trim();
-        setRecipientTitle(fullTitle || "Bireysel Müşteri");
-        setRecipientVd(r.vergiDairesi || "");
-      } else {
-        alert("Müşteri bilgisi bulunamadı: " + (data.error || ""));
-      }
-    } catch (err: any) {
-      alert("Sorgu hatası: " + err.message);
-    }
-    setGibLoading(false);
-  };
-
-  const handleSelectCustomer = (custId: string) => {
-    setSelectedCustomerId(custId);
-    const found = customers.find(c => String(c.id) === custId);
-    if (found) {
-      setRecipientVkn(found.tax_number || "");
-      setRecipientTitle(found.company_name || found.name || "");
-    }
-  };
-
-  const handleItemChange = (index: number, field: keyof InvoiceItem, value: any) => {
-    const newItems = [...items];
-       (newItems[index] as any)[field] = (field === "description") ? value : Number(value);
-
-    setItems(newItems);
-  };
-
-  const matrahlar = items.map(i => Math.round(i.quantity * i.unit_price * 100) / 100);
-  const kdvler = items.map((i, idx) => Math.round(matrahlar[idx] * (i.kdv_rate / 100) * 100) / 100);
-  const totalMatrah = matrahlar.reduce((a, b) => a + b, 0);
-  const totalKdv = kdvler.reduce((a, b) => a + b, 0);
-  const totalAmount = totalMatrah + totalKdv;
-
-  const handleSendOfficialGib = async () => {
-    if (!gibUser || !gibPass) return alert("Lütfen önce GİB Kullanıcı Kodu ve Şifrenizi girin.");
-    if (!recipientVkn) return alert("Lütfen alıcı VKN/TCKN bilgisini girin.");
-    if (totalAmount <= 0) return alert("Fatura tutarı 0 TL'den büyük olmalıdır.");
-
+  const faturaKes = async () => {
+    if (!gibUser || !gibPass) { setTab("Ayar"); return alert("Lütfen önce GİB Kullanıcı Kodu ve Şifrenizi girin."); }
+    if (vkn.trim().length < 10) return alert("Geçerli 10 veya 11 haneli VKN/TCKN girin.");
+    if (odenecek <= 0) return alert("Lütfen geçerli bir tutar girin.");
     setLoading(true);
     try {
       const now = new Date();
       const tarih = now.toLocaleDateString("tr-TR");
       const saat = now.toTimeString().slice(0, 8);
-      const isVkn = recipientVkn.trim().length === 10;
-
-      const malHizmetTable = items.map((item, idx) => ({
-        malHizmet: item.description || "Hizmet Bedeli",
-        miktar: item.quantity,
-        birim: "C62",
-        birimFiyat: item.unit_price.toFixed(2),
-        fiyat: matrahlar[idx].toFixed(2),
-        iskontoOrani: 0,
-        iskontoTutari: "0",
-        iskontoNedeni: "",
-        malHizmetTutari: matrahlar[idx].toFixed(2),
-        kdvOrani: item.kdv_rate,
-        vergiOrani: 0,
-        kdvTutari: kdvler[idx].toFixed(2),
-        vergininKdvTutari: "0",
-        ozelMatrahTutari: "0",
-        hesaplananotvtevkifatakatkisi: "0"
-      }));
-
+      const miktar = calcMode === "qty" ? (Number(qty) || 1) : 1;
+      const birimFiyat = calcMode === "qty" ? (Number(unitPrice) || 0) : matrah;
+      const payLabel = pay === "kart" ? "Kredi Kartı" : (pay === "havale" ? "Havale/EFT" : "Nakit");
+      const fullNote = [plakaNot, `Ödeme: ${payLabel}`].filter(Boolean).join(" | ");
       const res = await fetch("/api/gib/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          gibUser,
-          gibPass,
+          gibUser, gibPass,
           invoice: {
-            tarih,
-            saat,
-            vknTckn: recipientVkn.trim(),
-            aliciUnvan: isVkn ? recipientTitle : "",
-            aliciAdi: !isVkn ? (recipientTitle.split(" ")[0] || "SAYIN") : "",
-            aliciSoyadi: !isVkn ? (recipientTitle.split(" ").slice(1).join(" ") || "MÜŞTERİ") : "",
-            vergiDairesi: recipientVd,
-            malHizmetTable,
-            matrah: totalMatrah,
-            kdvTutar: totalKdv,
-            vergilerDahil: totalAmount,
-            odenecekTutar: totalAmount,
-            not: notes
+            tarih, saat, vknTckn: vkn.trim(),
+            aliciUnvan: isKurumsal ? (aliciTitle || "KURUMSAL MÜŞTERİ") : "",
+            aliciAdi: !isKurumsal ? (aliciTitle.split(" ")[0] || "SAYIN") : "",
+            aliciSoyadi: !isKurumsal ? (aliciTitle.split(" ").slice(1).join(" ") || "MÜŞTERİ") : "",
+            vergiDairesi: aliciVd,
+            malHizmetTable: [{ malHizmet: h.ad, miktar, birim: "C62", birimFiyat: birimFiyat.toFixed(2), fiyat: matrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: matrah.toFixed(2), kdvOrani: isBasit ? 0 : h.kdv, vergiOrani: 0, kdvTutari: kdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" }],
+            matrah, kdvTutar: kdv, vergilerDahil: kdvToplam, odenecekTutar: odenecek, not: fullNote
           }
         })
       });
-
-      const data = await res.json();
-      if (data.success) {
-        setSmsStep({ token: data.token, ettn: data.ettn, oid: data.oid, maskedPhone: data.maskedPhone });
-      } else {
-        alert("GİB Taslak Hatası: " + data.error);
-      }
-    } catch (err: any) {
-      alert("Bağlantı hatası: " + err.message);
-    }
+      const d = await res.json();
+      if (!d.success) throw new Error(d.error);
+      setSmsStep({ token: d.token, ettn: d.ettn, oid: d.oid, maskedPhone: d.maskedPhone });
+    } catch (err: any) { alert("GİB Hatası: " + err.message); }
     setLoading(false);
   };
 
-  const handleConfirmSms = async (e: React.FormEvent) => {
+  const onaylaSms = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!smsStep || !smsCode) return;
     setLoading(true);
     try {
-      const res = await fetch("/api/gib/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "confirm_sms",
-          token: smsStep.token,
-          oid: smsStep.oid,
-          ettn: smsStep.ettn,
-          smsSifre: smsCode
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert("TEBRİKLER! Resmi GİB e-Arşiv Faturanız başarıyla onaylandı ve kesildi!");
-        setSmsStep(null);
-        setSmsCode("");
-        setItems([{ description: "", quantity: 1, unit_price: 0, kdv_rate: 20 }]);
-      } else {
-        alert("SMS Onay Hatası: " + data.error);
-      }
-    } catch (err: any) {
-      alert("Hata: " + err.message);
-    }
+      const res = await fetch("/api/gib/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "confirm_sms", token: smsStep.token, oid: smsStep.oid, ettn: smsStep.ettn, smsSifre: smsCode }) });
+      const d = await res.json();
+      if (!d.success) throw new Error(d.error);
+      alert("✅ Resmi GİB e-Arşiv Faturanız onaylandı ve kesildi!");
+      setSmsStep(null); setSmsCode(""); setRawAmount(""); setTab("Gecmis"); yukleGecmis();
+    } catch (err: any) { alert("SMS Hatası: " + err.message); }
     setLoading(false);
   };
 
-    const handleSaveDraftLocal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    let custId = selectedCustomerId;
-
-    if (!custId) {
-      if (!recipientVkn || !recipientTitle) {
-        return alert("Lütfen listeden müşteri seçin veya VKN ve Unvan alanlarını doldurun.");
-      }
-      setLoading(true);
-      try {
-        const existing = customers.find(c => c.tax_number === recipientVkn.trim());
-        if (existing) {
-          custId = String(existing.id);
-        } else {
-          const cRes = await fetch("/api/customers", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: recipientTitle.trim(),
-              company_name: recipientTitle.trim(),
-              tax_number: recipientVkn.trim(),
-              tax_office: recipientVd.trim()
-            })
-          });
-          const cData = await cRes.json();
-          if (cData.id || cData.customer?.id) {
-            custId = String(cData.id || cData.customer.id);
-            setSelectedCustomerId(custId);
-          } else {
-            setLoading(false);
-            return alert("Müşteri otomatik kaydedilemedi: " + (cData.error || ""));
-          }
-        }
-      } catch (err: any) {
-        setLoading(false);
-        return alert("Müşteri kayıt hatası: " + err.message);
-      }
-    }
-
-    setLoading(true);
-    try {
-      const res = await fetch("/api/invoices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer_id: custId, notes, total_matrah: totalMatrah, total_kdv: totalKdv, total_amount: totalAmount,
-          items: items.map((item, idx) => ({
-            ...item, line_matrah: matrahlar[idx], line_kdv_amount: kdvler[idx], line_total_amount: matrahlar[idx] + kdvler[idx]
-          }))
-        })
-      });
-      const data = await res.json();
-      if (data.success) alert("Müşteri rehbere eklendi ve yerel taslak başarıyla kaydedildi!");
-      else alert("Hata: " + data.error);
-    } catch (err: any) { alert("Hata: " + err.message); }
-    setLoading(false);
-  };
   return (
-    <div style={{ padding: "20px", fontFamily: "sans-serif", maxWidth: "1000px", margin: "0 auto", color: "#333" }}>
-      <div style={{ background: gibConnected ? "#e8f5e9" : "#fff3cd", border: "1px solid #ccc", padding: "15px", borderRadius: "8px", marginBottom: "20px" }}>
-        <strong>{gibConnected ? "GIB e-Arsiv Portal Bagli (" + gibUser + ")" : "GIB e-Arsiv Portal Girisi"}</strong>
-        {!gibConnected ? (
-          <form onSubmit={handleGibLogin} style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
-            <input type="text" placeholder="GIB Kullanici Kodu" value={gibUser} onChange={e => setGibUser(e.target.value)} style={{ padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} required />
-            <input type="password" placeholder="GIB Sifre" value={gibPass} onChange={e => setGibPass(e.target.value)} style={{ padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} required />
-            <button type="submit" disabled={gibLoading} style={{ background: "#28a745", color: "#fff", border: "none", padding: "8px 15px", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
-              {gibLoading ? "Baglaniyor..." : "Baglan ve Hatirla"}
-            </button>
-          </form>
-        ) : (
-          <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
-            <button type="button" onClick={handleFetchHistory} disabled={gibLoading} style={{ background: "#007bff", color: "#fff", border: "none", padding: "8px 12px", borderRadius: "4px", cursor: "pointer", fontWeight: "bold" }}>
-              Eski Faturalarim (Yeniden Kes)
-            </button>
-            <button type="button" onClick={() => { localStorage.removeItem("esnaffatura_gib_pass"); setGibConnected(false); }} style={{ background: "#6c757d", color: "#fff", border: "none", padding: "8px 12px", borderRadius: "4px", cursor: "pointer" }}>
-              Sifre Degistir
-            </button>
+    <div style={{ minHeight: "100vh", background: "#f1f5f9", color: "#0f172a", fontFamily: "sans-serif" }}>
+      <div style={{ background: "linear-gradient(135deg,#0f172a,#1e3a8a)", color: "#fff", padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div><h1 style={{ margin: 0, fontSize: "20px" }}>Esnaf Fatura</h1><span style={{ fontSize: "11px", opacity: 0.85 }}>Hızlı e-Arşiv & GİB Portal</span></div>
+        <span style={{ padding: "4px 10px", borderRadius: "99px", fontSize: "11px", fontWeight: 800, background: gibConnected ? "#dcfce7" : "#fef3c7", color: gibConnected ? "#166534" : "#92400e" }}>{gibConnected ? "GİB BAĞLI" : "GİRİŞ BEKLİYOR"}</span>
+      </div>
+
+      <div style={{ maxWidth: "480px", margin: "0 auto", padding: "14px 14px 85px" }}>
+        {smsStep && (
+          <div style={{ background: "#d1ecf1", border: "2px solid #0c5460", padding: "16px", borderRadius: "16px", marginBottom: "14px", textAlign: "center" }}>
+            <b style={{ color: "#0c5460", display: "block", marginBottom: "6px" }}>GİB SMS Onayı ({smsStep.maskedPhone})</b>
+            <form onSubmit={onaylaSms} style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
+              <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={smsCode} onChange={e => setSmsCode(e.target.value)} placeholder="6 Haneli Kod" style={{ padding: "12px", fontSize: "18px", textAlign: "center", width: "160px", borderRadius: "12px", border: "2px solid #0c5460", fontWeight: 800, background: "#fff" }} required />
+              <button type="submit" disabled={loading} style={{ background: "#16a34a", color: "#fff", border: "none", padding: "12px 18px", borderRadius: "12px", fontWeight: 800, cursor: "pointer" }}>{loading ? "..." : "Onayla"}</button>
+            </form>
           </div>
         )}
 
-        {showHistory && (
-          <div style={{ marginTop: "12px", background: "#fff", padding: "10px", borderRadius: "6px", border: "1px solid #ddd" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-              <strong>Son GIB Faturalariniz ({gibHistory.length})</strong>
-              <button type="button" onClick={() => setShowHistory(false)} style={{ color: "red", border: "none", background: "none", cursor: "pointer" }}>Kapat</button>
+        {tab === "Kes" && (
+          <div>
+            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
+              <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>1. ALICI VKN VEYA TC KİMLİK NO</div>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input type="tel" maxLength={11} value={vkn} onChange={e => { setVkn(e.target.value); if (e.target.value.trim().length >= 10) sorgulaVkn(e.target.value); }} placeholder="10 veya 11 hane girin" style={{ width: "100%", padding: "13px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "17px", fontWeight: 700 }} />
+                <button type="button" onClick={() => sorgulaVkn()} style={{ padding: "0 16px", border: "none", borderRadius: "12px", background: "#2563eb", color: "#fff", fontWeight: 800, cursor: "pointer" }}>Sorgula</button>
+              </div>
+              {aliciStatus && <div style={{ marginTop: "8px", fontSize: "13px", fontWeight: 700, color: "#1e3a8a" }}>{aliciStatus}</div>}
             </div>
-            {gibHistory.map((inv, i) => (
-              <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #eee", fontSize: "0.9rem" }}>
-                               <span>{inv.belgeTarihi || inv.faturaTarihi || "Kayıtlı Fatura"} - {inv.aliciUnvanAdSoyad || inv.aliciUnvan || inv.aliciVknTckn || "GİB Belgesi"} ({inv.odenecekTutar || inv.vergilerDahilToplamTutar || ""} TL)</span>
 
-                <button type="button" onClick={() => handleCopyOldInvoice(inv)} style={{ background: "#17a2b8", color: "#fff", border: "none", padding: "4px 8px", borderRadius: "4px", cursor: "pointer" }}>Yeniden Kes</button>
+            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
+              <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>2. HİZMET TÜRÜ (NACE)</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
+                <button type="button" onClick={() => { setGrup("yuk"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yuk" ? "#1e3a8a" : "#f8fafc", color: grup === "yuk" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yük Taşıma (49.41)</button>
+                <button type="button" onClick={() => { setGrup("yolcu"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yolcu" ? "#1e3a8a" : "#f8fafc", color: grup === "yolcu" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yolcu Taşıma (49.39)</button>
+              </div>
+              {KATALOG[grup].map((item, i) => (
+                <button key={i} type="button" onClick={() => setIdx(i)} style={{ width: "100%", padding: "12px 14px", border: idx === i ? "2px solid #2563eb" : "2px solid #e2e8f0", borderRadius: "12px", background: idx === i ? "#eff6ff" : "#fff", color: idx === i ? "#1e3a8a" : "#0f172a", fontWeight: 700, fontSize: "14px", cursor: "pointer", marginBottom: "7px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span>{item.ad}</span>
+                  <span style={{ padding: "3px 8px", borderRadius: "99px", fontSize: "11px", fontWeight: 800, background: "#dbeafe", color: "#1e40af" }}>%{item.kdv} KDV</span>
+                </button>
+              ))}
+            </div>
+            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                <span style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>3. TUTAR GİRİŞİ</span>
+                <div style={{ display: "flex", gap: "4px" }}>
+                  <button type="button" onClick={() => setCalcMode("total")} style={{ padding: "6px 10px", border: "1px solid #cbd5e1", borderRadius: "8px", background: calcMode === "total" ? "#1e3a8a" : "#f8fafc", color: calcMode === "total" ? "#fff" : "#0f172a", fontWeight: 700, fontSize: "11px" }}>Toplam Tutar</button>
+                  <button type="button" onClick={() => setCalcMode("qty")} style={{ padding: "6px 10px", border: "1px solid #cbd5e1", borderRadius: "8px", background: calcMode === "qty" ? "#1e3a8a" : "#f8fafc", color: calcMode === "qty" ? "#fff" : "#0f172a", fontWeight: 700, fontSize: "11px" }}>Kişi / Adet × Fiyat</button>
+                </div>
+              </div>
+              {calcMode === "total" ? (
+                <input type="number" inputMode="decimal" value={rawAmount} onChange={e => setRawAmount(e.target.value)} placeholder="Örn: 1500" style={{ width: "100%", padding: "13px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "18px", fontWeight: 800 }} />
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                  <input type="number" value={qty} onChange={e => setQty(e.target.value)} placeholder="Adet / Kişi" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700 }} />
+                  <input type="number" inputMode="decimal" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} placeholder="Birim Fiyat" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700 }} />
+                </div>
+              )}
+              <div style={{ marginTop: "10px", display: "flex", gap: "14px", fontSize: "13px", fontWeight: 700 }}>
+                <span onClick={() => setKdvDahil(true)} style={{ cursor: "pointer" }}>{kdvDahil ? "🔘" : "⚪"} KDV Dahil</span>
+                <span onClick={() => setKdvDahil(false)} style={{ cursor: "pointer" }}>{!kdvDahil ? "🔘" : "⚪"} KDV Hariç</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px", marginTop: "10px" }}>
+                {(["nakit", "kart", "havale"] as const).map(p => (
+                  <button key={p} type="button" onClick={() => setPay(p)} style={{ padding: "8px", border: "2px solid #cbd5e1", borderRadius: "10px", background: pay === p ? "#1e3a8a" : "#f8fafc", color: pay === p ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "12px" }}>{p.toUpperCase()}</button>
+                ))}
+              </div>
+              <div style={{ background: "#0f172a", color: "#fff", borderRadius: "14px", padding: "14px", marginTop: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "5px" }}><span>Hizmet Bedeli (Matrah):</span><b>{matrah.toFixed(2)} TL</b></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "5px" }}><span>KDV (%{isBasit ? 0 : h.kdv}):</span><b>{kdv.toFixed(2)} TL</b></div>
+                {tevAktif && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", color: "#fbbf24", marginBottom: "5px" }}><span>Tevkifat:</span><b>-{tev.toFixed(2)} TL</b></div>}
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "21px", fontWeight: 900, borderTop: "1px solid rgba(255,255,255,.2)", paddingTop: "8px", marginTop: "6px", color: "#38bdf8" }}><span>ÖDENECEK:</span><span>{odenecek.toFixed(2)} TL</span></div>
+              </div>
+              <button type="button" onClick={faturaKes} disabled={loading} style={{ width: "100%", padding: "16px", border: "none", borderRadius: "14px", background: "#16a34a", color: "#fff", fontSize: "18px", fontWeight: 900, cursor: "pointer", marginTop: "12px" }}>{loading ? "GİB PORTAL'A İLETİLİYOR..." : "FATURAYI KES VE GÖNDER"}</button>
+            </div>
+          </div>
+        )}
+
+        {tab === "Gecmis" && (
+          <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}><b style={{ fontSize: "16px" }}>GİB Geçmiş Faturalarım</b><button type="button" onClick={yukleGecmis} style={{ padding: "6px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontWeight: 700 }}>{histLoading ? "..." : "Yenile"}</button></div>
+            {history.length === 0 ? <p style={{ fontSize: "14px", color: "#64748b" }}>Kayıtlı fatura bulunamadı. Yenile butonuna basın.</p> : history.map((inv, i) => (
+              <div key={i} style={{ borderBottom: "1px solid #e2e8f0", padding: "10px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                <div><b style={{ fontSize: "13px" }}>{inv.aliciUnvanAdSoyad || inv.aliciVknTckn}</b><div style={{ fontSize: "12px", color: "#64748b" }}>{inv.belgeTarihi} • {inv.odenecekTutar} TL</div></div>
+                <button type="button" onClick={() => yenidenKes(inv)} style={{ background: "#2563eb", color: "#fff", border: "none", padding: "8px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}>Yeniden Kes</button>
               </div>
             ))}
           </div>
         )}
-      </div>
 
-      {smsStep && (
-        <div style={{ background: "#d1ecf1", border: "2px solid #0c5460", padding: "15px", borderRadius: "8px", marginBottom: "20px", textAlign: "center" }}>
-          <h3 style={{ margin: "0 0 8px 0" }}>GIB SMS Onayi ({smsStep.maskedPhone})</h3>
-          <form onSubmit={handleConfirmSms} style={{ display: "flex", justifyContent: "center", gap: "8px" }}>
-            <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={smsCode} onChange={e => setSmsCode(e.target.value)} placeholder="6 Haneli Kod" style={{ padding: "10px", fontSize: "1.1rem", textAlign: "center", width: "160px", background: "#fff", color: "#000" }} required />
-            <button type="submit" disabled={loading} style={{ background: "#28a745", color: "#fff", border: "none", padding: "10px 20px", fontWeight: "bold", borderRadius: "6px", cursor: "pointer" }}>
-              {loading ? "Onaylaniyor..." : "Faturayi Resmilestir"}
-            </button>
+        {tab === "Ayar" && (
+          <form onSubmit={ayarKaydet} style={{ background: "#fff", borderRadius: "16px", padding: "16px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
+            <b style={{ fontSize: "16px", display: "block", marginBottom: "12px" }}>GİB Portal & Esnaf Ayarları</b>
+            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>GİB Kullanıcı Kodu (8 Hane)</div>
+            <input type="text" value={gibUser} onChange={e => setGibUser(e.target.value)} placeholder="Örn: 27817345" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700, marginBottom: "10px" }} required />
+            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>GİB Şifre</div>
+            <input type="password" value={gibPass} onChange={e => setGibPass(e.target.value)} placeholder="GİB Portal şifreniz" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700, marginBottom: "10px" }} required />
+            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>Mükellefiyet Türü</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
+              <button type="button" onClick={() => setTaxRegime("gercek")} style={{ padding: "10px", border: "2px solid #1e3a8a", borderRadius: "10px", background: taxRegime === "gercek" ? "#1e3a8a" : "#fff", color: taxRegime === "gercek" ? "#fff" : "#0f172a", fontWeight: 700 }}>Gerçek Usul (KDV)</button>
+              <button type="button" onClick={() => setTaxRegime("basit")} style={{ padding: "10px", border: "2px solid #1e3a8a", borderRadius: "10px", background: taxRegime === "basit" ? "#1e3a8a" : "#fff", color: taxRegime === "basit" ? "#fff" : "#0f172a", fontWeight: 700 }}>Basit Usul (%0)</button>
+            </div>
+            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>Sabit Fatura Notu / Plaka No</div>
+            <input type="text" value={plakaNot} onChange={e => setPlakaNot(e.target.value)} placeholder="Örn: 09 C 1234 Plakalı Araç" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "15px", fontWeight: 700, marginBottom: "12px" }} />
+            <button type="submit" style={{ width: "100%", padding: "14px", border: "none", borderRadius: "12px", background: "#1e3a8a", color: "#fff", fontSize: "16px", fontWeight: 800, cursor: "pointer" }}>Kaydet ve GİB Bağla</button>
+            {ayarMsg && <div style={{ marginTop: "10px", fontSize: "13px", fontWeight: 700 }}>{ayarMsg}</div>}
           </form>
-        </div>
-      )}
-
-      <h2>Yeni Fatura Olustur</h2>
-      <div style={{ background: "#f5f5f5", padding: "15px", borderRadius: "8px", marginBottom: "15px" }}>
-        <select value={selectedCustomerId} onChange={e => handleSelectCustomer(e.target.value)} style={{ width: "100%", padding: "10px", marginBottom: "10px", background: "#fff", color: "#000" }}>
-          <option value="">-- Kayitli Musteri Secin veya Asagiya VKN Yazın --</option>
-          {customers.map(c => <option key={c.id} value={c.id}>{c.name} - {c.tax_number}</option>)}
-        </select>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <input type="text" maxLength={11} value={recipientVkn} onChange={e => setRecipientVkn(e.target.value)} placeholder="VKN / TCKN" style={{ flex: 1, padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-          <button type="button" onClick={handleLookupVkn} disabled={gibLoading} style={{ background: "#17a2b8", color: "#fff", border: "none", padding: "8px 12px", borderRadius: "4px", cursor: "pointer" }}>Sorgula</button>
-          <input type="text" value={recipientTitle} onChange={e => setRecipientTitle(e.target.value)} placeholder="Alici Unvan / Ad Soyad" style={{ flex: 2, padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-          <input type="text" value={recipientVd} onChange={e => setRecipientVd(e.target.value)} placeholder="Vergi Dairesi" style={{ flex: 1, padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-        </div>
+        )}
       </div>
 
-      {items.map((item, idx) => (
-        <div key={idx} style={{ display: "flex", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
-          <input type="text" value={item.description} onChange={e => handleItemChange(idx, "description", e.target.value)} placeholder="Hizmet adi" style={{ flex: 3, padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-          <input type="number" min="1" value={item.quantity} onChange={e => handleItemChange(idx, "quantity", e.target.value)} style={{ width: "70px", padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-          <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => handleItemChange(idx, "unit_price", e.target.value)} placeholder="Fiyat" style={{ width: "110px", padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-          <select value={item.kdv_rate} onChange={e => handleItemChange(idx, "kdv_rate", e.target.value)} style={{ width: "80px", padding: "8px", background: "#fff", color: "#000", border: "1px solid #ccc" }}>
-            <option value="20">%20</option>
-            <option value="10">%10</option>
-            <option value="1">%1</option>
-            <option value="0">%0</option>
-          </select>
-          <span style={{ padding: "8px", fontWeight: "bold" }}>{matrahlar[idx].toFixed(2)} TL</span>
-          <button type="button" onClick={() => setItems(items.filter((_, i) => i !== idx))} disabled={items.length === 1} style={{ background: "#dc3545", color: "#fff", border: "none", padding: "6px 10px", borderRadius: "4px" }}>Sil</button>
-        </div>
-      ))}
-
-      <button type="button" onClick={() => setItems([...items, { description: "", quantity: 1, unit_price: 0, kdv_rate: 20 }])} style={{ background: "#6c757d", color: "#fff", border: "none", padding: "8px 12px", borderRadius: "4px", marginBottom: "15px", cursor: "pointer" }}>+ Satir Ekle</button>
-
-      <div style={{ background: "#f9f9f9", padding: "15px", borderRadius: "8px", marginBottom: "15px" }}>
-        <textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Fatura notu, plaka no veya IBAN..." style={{ width: "100%", padding: "8px", marginBottom: "10px", background: "#fff", color: "#000", border: "1px solid #ccc" }} />
-        <div style={{ textAlign: "right", fontSize: "1.1rem" }}>
-          Matrah: <strong>{totalMatrah.toFixed(2)} TL</strong> | KDV: <strong>{totalKdv.toFixed(2)} TL</strong> | Genel Toplam: <strong style={{ color: "#0056b3" }}>{totalAmount.toFixed(2)} TL</strong>
-        </div>
-      </div>
-
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        <button type="button" onClick={handleSendOfficialGib} disabled={loading} style={{ flex: 2, background: "#28a745", color: "#fff", border: "none", padding: "14px", fontSize: "1rem", fontWeight: "bold", borderRadius: "6px", cursor: "pointer" }}>
-          {loading ? "GIB Portal'a Iletiliyor..." : "Resmi GIB e-Arsiv Faturasi Kes (SMS Onayli)"}
-        </button>
-        <button type="button" onClick={handleSaveDraftLocal} disabled={loading} style={{ flex: 1, background: "#007bff", color: "#fff", border: "none", padding: "14px", fontSize: "1rem", fontWeight: "bold", borderRadius: "6px", cursor: "pointer" }}>
-          Yerel Taslak Kaydet
-        </button>
+      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "space-around", padding: "12px 0", zIndex: 20 }}>
+        <button type="button" onClick={() => setTab("Kes")} style={{ background: "none", border: "none", fontSize: "14px", fontWeight: 800, color: tab === "Kes" ? "#1e3a8a" : "#64748b", cursor: "pointer" }}>Fatura Kes</button>
+        <button type="button" onClick={() => { setTab("Gecmis"); yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "14px", fontWeight: 800, color: tab === "Gecmis" ? "#1e3a8a" : "#64748b", cursor: "pointer" }}>Geçmiş</button>
+        <button type="button" onClick={() => setTab("Ayar")} style={{ background: "none", border: "none", fontSize: "14px", fontWeight: 800, color: tab === "Ayar" ? "#1e3a8a" : "#64748b", cursor: "pointer" }}>Ayarlar</button>
       </div>
     </div>
   );
