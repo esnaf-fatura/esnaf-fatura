@@ -140,14 +140,13 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
 }
 
 export async function gibCreateDraft(packedSession: string, p: any) {
-  // 1. ETTN'yi doğrudan GİB sunucusunun kendi servisinden iste
-  const uuidRes = await gibDispatch(packedSession, 'EARSIV_PORTAL_UUID_GETIR', 'RG_BASITFATURA', {}).catch(() => null);
-  const gibEttn = typeof uuidRes === 'string' ? uuidRes.trim() : (uuidRes?.uuid || uuidRes?.ettn || '');
-  const ettn = gibEttn && gibEttn.length === 36 ? gibEttn : crypto.randomUUID().toLowerCase();
+  const malHizmetList = (p.malHizmetTable || []).map((item: any) => ({
+    ...item,
+    kdvOrani: String(item.kdvOrani ?? '20')
+  }));
 
   const payload = {
-    ettn,
-    faturaUuid: ettn,
+    faturaUuid: '',
     belgeNumarasi: '',
     faturaTarihi: p.tarih,
     saat: p.saat,
@@ -159,13 +158,29 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
     aliciSoyadi: p.aliciSoyadi || '',
-    binaAdi: '', binaNo: '', kapiNo: '', kasabaKoy: '',
-    vergiDairesi: p.vergiDairesi || 'MERKEZ',
+    binaAdi: '',
+    binaNo: '',
+    kapiNo: '',
+    kasabaKoy: '',
+    vergiDairesi: p.vergiDairesi || '',
     ulke: 'Türkiye',
     bulvarcaddesokak: p.adres || '',
-    mahalleSemtIlce: '', sehir: ' ', postaKodu: '', tel: '', fax: '', eposta: '', websitesi: '',
-    iadeTable: [], vergiCesidi: ' ',
-    malHizmetTable: p.malHizmetTable,
+    irsaliyeNumarasi: '',
+    irsaliyeTarihi: '',
+    mahalleSemtIlce: '',
+    sehir: ' ',
+    postaKodu: '',
+    tel: '',
+    fax: '',
+    eposta: '',
+    websitesi: '',
+    iadeTable: [],
+    ihracKayitliKarsiBelgeNo: '',
+    yatirimTesvikNumarasi: '',
+    yatirimTesvikTarihi: p.tarih,
+    kdvOranKontrolMuafiyeti: false,
+    vergiCesidi: ' ',
+    malHizmetTable: malHizmetList,
     tip: 'İskonto',
     matrah: Number(p.matrah).toFixed(2),
     malhizmetToplamTutari: Number(p.matrah).toFixed(2),
@@ -175,8 +190,14 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     vergilerDahilToplamTutar: Number(p.vergilerDahil).toFixed(2),
     odenecekTutar: Number(p.odenecekTutar).toFixed(2),
     not: p.not || '',
-    siparisNumarasi: '', siparisTarihi: '', irsaliyeNumarasi: '', irsaliyeTarihi: '',
-    fisNo: '', fisTarihi: '', fisSaati: ' ', fisTipi: ' ', zRaporNo: '', okcSeriNo: ''
+    siparisNumarasi: '',
+    siparisTarihi: '',
+    fisNo: '',
+    fisTarihi: '',
+    fisSaati: ' ',
+    fisTipi: ' ',
+    zRaporNo: '',
+    okcSeriNo: ''
   };
 
   const res = await gibDispatch(packedSession, 'EARSIV_PORTAL_FATURA_OLUSTUR', 'RG_BASITFATURA', payload);
@@ -184,8 +205,16 @@ export async function gibCreateDraft(packedSession: string, p: any) {
   if (!msg.toLowerCase().includes('başarı')) {
     throw new Error(`GİB Taslak Oluşturamadı: ${msg}`);
   }
-  return ettn;
+
+  // GİB'in yeni oluşturduğu taslağın gerçek ETTN'sini çek
+  const hist = await gibGetHistory(packedSession);
+  const latest = Array.isArray(hist)
+    ? hist.find((x: any) => x.onayDurumu === 'Onaylanmadı' && String(x.aliciVknTckn || x.vknTckn || '') === String(p.vknTckn)) || hist[0]
+    : null;
+
+  return latest?.ettn || latest?.faturaUuid || '';
 }
+
 export async function gibGetPhoneAndSendSms(packedSession: string) {
   const telData = await gibDispatch(packedSession, 'EARSIV_PORTAL_TELEFONNO_SORGULA', 'RG_SMSONAY', {});
   const cepTel = telData?.telefon || '';
