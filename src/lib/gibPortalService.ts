@@ -114,7 +114,7 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
       gibDispatch(packedSession, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
         baslangic: r.start,
         bitis: r.end,
-        hangiTip: '5000/30000'
+        hangiTip: 'EARSIV'
       }).catch(() => [])
     )
   );
@@ -143,7 +143,7 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     paraBirimi: 'TRY',
     dovzTLkur: '0',
     faturaTipi: p.faturaTipi || 'SATIS',
-    hangiTip: '5000/30000',
+    hangiTip: 'EARSIV5000/30000',
     vknTckn: p.vknTckn,
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
