@@ -15,32 +15,26 @@ export async function POST(req: Request) {
     const token = await gibLogin(gibUser, gibPass);
     const ettn = await gibCreateDraft(token, invoice);
 
-    if (onlyDraft) {
-      let htmlRes = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GOSTER', 'RG_BASITFATURA', {
+        if (onlyDraft) {
+      let htmlRes = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GOSTER', 'RG_BASITTASLAKLAR', {
         ettn,
         onayDurumu: 'Onaylanmadı'
       }).catch(() => null);
 
       if (!htmlRes) {
-        htmlRes = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GOSTER', 'RG_BASITTASLAKLAR', {
+        htmlRes = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GOSTER', 'RG_BASITFATURA', {
           ettn,
           onayDurumu: 'Onaylanmadı'
         }).catch(() => null);
       }
 
-      const draftHtml = typeof htmlRes === 'string' ? htmlRes : (htmlRes?.data || '');
+      const draftHtml = typeof htmlRes === 'string'
+        ? htmlRes
+        : (htmlRes?.data || htmlRes?.html || (htmlRes ? JSON.stringify(htmlRes) : ''));
+
       return NextResponse.json({ success: true, token, ettn, onlyDraft: true, draftHtml });
     }
 
-    const smsInfo = await gibGetPhoneAndSendSms(token);
-
-    return NextResponse.json({
-      success: true,
-      token,
-      ettn,
-      oid: smsInfo.oid,
-      maskedPhone: smsInfo.maskedPhone
-    });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
