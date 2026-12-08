@@ -31,7 +31,8 @@ export default function EsnafMobilHome() {
   const [aliciStatus, setAliciStatus] = useState("");
     const [invoiceDate, setInvoiceDate] = useState("");
   const [customDesc, setCustomDesc] = useState("");
-  const [grup, setGrup] = useState<"yuk" | "yolcu">("yuk");
+    const [grup, setGrup] = useState<"yolcu" | "yuk">("yolcu");
+  const [extraLines, setExtraLines] = useState<{ desc: string; qty: string; price: string; kdv: number }[]>([]);
   const [idx, setIdx] = useState(0);
   const [calcMode, setCalcMode] = useState<"total" | "qty">("total");
   const [rawAmount, setRawAmount] = useState("");
@@ -53,8 +54,7 @@ export default function EsnafMobilHome() {
     const plk = localStorage.getItem("esnaffatura_plaka") || "";
     setGibUser(u); setGibPass(p); setTaxRegime(r); setPlakaNot(plk);
     if (u && p) setGibConnected(true);
-        setInvoiceDate(new Date().toISOString().split("T")[0]);
-
+    
   }, []);
   const h = KATALOG[grup][idx] || KATALOG[grup][0];
   const isKurumsal = vkn.trim().length === 10;
@@ -238,9 +238,9 @@ export default function EsnafMobilHome() {
             <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
               <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>2. HİZMET TÜRÜ (NACE)</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
-                <button type="button" onClick={() => { setGrup("yuk"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yuk" ? "#1e3a8a" : "#f8fafc", color: grup === "yuk" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yük Taşıma (49.41)</button>
                 <button type="button" onClick={() => { setGrup("yolcu"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yolcu" ? "#1e3a8a" : "#f8fafc", color: grup === "yolcu" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yolcu Taşıma (49.39)</button>
-              </div>
+                <button type="button" onClick={() => { setGrup("yuk"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yuk" ? "#1e3a8a" : "#f8fafc", color: grup === "yuk" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yük Taşıma (49.41)</button>
+                </div>
               {KATALOG[grup].map((item, i) => (
                 <button key={i} type="button" onClick={() => setIdx(i)} style={{ width: "100%", padding: "12px 14px", border: idx === i ? "2px solid #2563eb" : "2px solid #e2e8f0", borderRadius: "12px", background: idx === i ? "#eff6ff" : "#fff", color: idx === i ? "#1e3a8a" : "#0f172a", fontWeight: 700, fontSize: "14px", cursor: "pointer", marginBottom: "7px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span>{item.ad}</span>
