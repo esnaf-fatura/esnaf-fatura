@@ -29,7 +29,8 @@ export default function EsnafMobilHome() {
   const [aliciTitle, setAliciTitle] = useState("");
   const [aliciVd, setAliciVd] = useState("");
   const [aliciStatus, setAliciStatus] = useState("");
-
+    const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [customDesc, setCustomDesc] = useState("");
   const [grup, setGrup] = useState<"yuk" | "yolcu">("yuk");
   const [idx, setIdx] = useState(0);
   const [calcMode, setCalcMode] = useState<"total" | "qty">("total");
@@ -106,7 +107,7 @@ export default function EsnafMobilHome() {
     } catch {}
     setHistLoading(false);
   };
-  const yenidenKes = async (inv: any) => {
+    const yenidenKes = async (inv: any) => {
     const ettn = inv.ettn || inv.faturaUuid;
     if (!ettn) return;
     setHistLoading(true);
@@ -118,8 +119,21 @@ export default function EsnafMobilHome() {
         setVkn(det.vknTckn || "");
         const title = det.aliciUnvan || `${det.aliciAdi || ""} ${det.aliciSoyadi || ""}`.trim();
         setAliciTitle(title); setAliciVd(det.vergiDairesi || ""); setAliciStatus(`✅ ${title}`);
-        const toplam = Number(String(det.odenecekTutar || "0").replace(",", "."));
-        if (toplam > 0) { setCalcMode("total"); setKdvDahil(true); setRawAmount(String(toplam)); }
+        const ilkKalem = Array.isArray(det.malHizmetTable) ? det.malHizmetTable[0] : null;
+        if (ilkKalem) {
+          setCustomDesc(ilkKalem.malHizmet || "");
+          const m = Number(String(ilkKalem.miktar || "1").replace(",", ".")) || 1;
+          const bf = Number(String(ilkKalem.birimFiyat || "0").replace(",", ".")) || 0;
+          if (m > 1 && bf > 0) {
+            setCalcMode("qty");
+            setKdvDahil(false);
+            setQty(String(m));
+            setUnitPrice(String(bf));
+          } else {
+            const toplam = Number(String(det.odenecekTutar || "0").replace(",", "."));
+            setCalcMode("total"); setKdvDahil(true); setRawAmount(String(toplam));
+          }
+        }
         setTab("Kes");
       }
     } catch {}
@@ -132,11 +146,12 @@ export default function EsnafMobilHome() {
     if (odenecek <= 0) return alert("Lütfen geçerli bir tutar girin.");
     setLoading(true);
     try {
-      const now = new Date();
-      const tarih = now.toLocaleDateString("tr-TR");
-      const saat = now.toTimeString().slice(0, 8);
+      const [y, m, g] = invoiceDate.split("-");
+      const tarih = `${g}.${m}.${y}`;
+      const saat = new Date().toTimeString().slice(0, 8);
       const miktar = calcMode === "qty" ? (Number(qty) || 1) : 1;
       const birimFiyat = calcMode === "qty" ? (Number(unitPrice) || 0) : matrah;
+      const aciklama = customDesc.trim() || h.ad;
       const payLabel = pay === "kart" ? "Kredi Kartı" : (pay === "havale" ? "Havale/EFT" : "Nakit");
       const fullNote = [plakaNot, `Ödeme: ${payLabel}`].filter(Boolean).join(" | ");
       const res = await fetch("/api/gib/send", {
@@ -150,7 +165,7 @@ export default function EsnafMobilHome() {
             aliciAdi: !isKurumsal ? (aliciTitle.split(" ")[0] || "SAYIN") : "",
             aliciSoyadi: !isKurumsal ? (aliciTitle.split(" ").slice(1).join(" ") || "MÜŞTERİ") : "",
             vergiDairesi: aliciVd,
-            malHizmetTable: [{ malHizmet: h.ad, miktar, birim: "C62", birimFiyat: birimFiyat.toFixed(2), fiyat: matrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: matrah.toFixed(2), kdvOrani: isBasit ? 0 : h.kdv, vergiOrani: 0, kdvTutari: kdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" }],
+            malHizmetTable: [{ malHizmet: aciklama, miktar, birim: "C62", birimFiyat: birimFiyat.toFixed(2), fiyat: matrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: matrah.toFixed(2), kdvOrani: isBasit ? 0 : h.kdv, vergiOrani: 0, kdvTutari: kdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" }],
             matrah, kdvTutar: kdv, vergilerDahil: kdvToplam, odenecekTutar: odenecek, not: fullNote
           }
         })
@@ -161,6 +176,7 @@ export default function EsnafMobilHome() {
     } catch (err: any) { alert("GİB Hatası: " + err.message); }
     setLoading(false);
   };
+
 
   const onaylaSms = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,6 +219,18 @@ export default function EsnafMobilHome() {
                 <button type="button" onClick={() => sorgulaVkn()} style={{ padding: "0 16px", border: "none", borderRadius: "12px", background: "#2563eb", color: "#fff", fontWeight: 800, cursor: "pointer" }}>Sorgula</button>
               </div>
               {aliciStatus && <div style={{ marginTop: "8px", fontSize: "13px", fontWeight: 700, color: "#1e3a8a" }}>{aliciStatus}</div>}
+            </div>
+            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: "8px" }}>
+                <div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>FATURA TARİHİ</div>
+                  <input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} style={{ width: "100%", padding: "10px", border: "2px solid #cbd5e1", borderRadius: "10px", fontSize: "14px", fontWeight: 700 }} />
+                </div>
+                <div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>FATURA AÇIKLAMASI</div>
+                  <input type="text" value={customDesc} onChange={e => setCustomDesc(e.target.value)} placeholder={h.ad} style={{ width: "100%", padding: "10px", border: "2px solid #cbd5e1", borderRadius: "10px", fontSize: "14px", fontWeight: 700 }} />
+                </div>
+              </div>
             </div>
 
             <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
