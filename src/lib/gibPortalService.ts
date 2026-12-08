@@ -140,8 +140,13 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
 }
 
 export async function gibCreateDraft(packedSession: string, p: any) {
-    const ettn = crypto.randomUUID().toLowerCase();
+  // 1. ETTN'yi doğrudan GİB sunucusunun kendi servisinden iste
+  const uuidRes = await gibDispatch(packedSession, 'EARSIV_PORTAL_UUID_GETIR', 'RG_BASITFATURA', {}).catch(() => null);
+  const gibEttn = typeof uuidRes === 'string' ? uuidRes.trim() : (uuidRes?.uuid || uuidRes?.ettn || '');
+  const ettn = gibEttn && gibEttn.length === 36 ? gibEttn : crypto.randomUUID().toLowerCase();
+
   const payload = {
+    ettn,
     faturaUuid: ettn,
     belgeNumarasi: '',
     faturaTarihi: p.tarih,
@@ -149,13 +154,13 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     paraBirimi: 'TRY',
     dovzTLkur: '0',
     faturaTipi: p.faturaTipi || 'SATIS',
-        hangiTip: '5000/30000',
+    hangiTip: '5000/30000',
     vknTckn: p.vknTckn,
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
     aliciSoyadi: p.aliciSoyadi || '',
     binaAdi: '', binaNo: '', kapiNo: '', kasabaKoy: '',
-        vergiDairesi: p.vergiDairesi || 'MERKEZ',
+    vergiDairesi: p.vergiDairesi || 'MERKEZ',
     ulke: 'Türkiye',
     bulvarcaddesokak: p.adres || '',
     mahalleSemtIlce: '', sehir: ' ', postaKodu: '', tel: '', fax: '', eposta: '', websitesi: '',
@@ -181,7 +186,6 @@ export async function gibCreateDraft(packedSession: string, p: any) {
   }
   return ettn;
 }
-
 export async function gibGetPhoneAndSendSms(packedSession: string) {
   const telData = await gibDispatch(packedSession, 'EARSIV_PORTAL_TELEFONNO_SORGULA', 'RG_SMSONAY', {});
   const cepTel = telData?.telefon || '';
