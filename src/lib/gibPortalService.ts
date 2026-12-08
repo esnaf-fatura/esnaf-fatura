@@ -109,15 +109,21 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
     ranges.push({ start: formatTr(startDate), end: formatTr(endDate) });
   }
 
-  const responses = await Promise.all(
-    ranges.map((r) =>
+    const responses = await Promise.all(
+    ranges.flatMap((r) => [
+      gibDispatch(packedSession, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
+        baslangic: r.start,
+        bitis: r.end,
+        hangiTip: '5000/30000'
+      }).catch(() => []),
       gibDispatch(packedSession, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
         baslangic: r.start,
         bitis: r.end,
         hangiTip: 'EARSIV'
       }).catch(() => [])
-    )
+    ])
   );
+
 
   const allResults: any[] = [];
   for (const res of responses) {
