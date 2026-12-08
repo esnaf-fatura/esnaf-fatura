@@ -40,7 +40,7 @@ export default function EsnafMobilHome() {
   const [unitPrice, setUnitPrice] = useState("");
   const [kdvDahil, setKdvDahil] = useState(true);
   const [pay, setPay] = useState<"nakit" | "kart" | "havale">("nakit");
-
+  const [previewInvoice, setPreviewInvoice] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [histLoading, setHistLoading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -60,10 +60,9 @@ export default function EsnafMobilHome() {
   const isKurumsal = vkn.trim().length === 10;
   const isBasit = taxRegime === "basit";
   const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-
-    const extraMatrah = extraLines.reduce((acc, l) => acc + r2((Number(l.qty) || 0) * (Number(l.price) || 0)), 0);
+  const extraMatrah = extraLines.reduce((acc, l) => acc + r2((Number(String(l.qty || "0").replace(",", ".")) || 0) * (Number(String(l.price || "0").replace(",", ".")) || 0)), 0);
   const extraKdv = extraLines.reduce((acc, l) => {
-    const m = r2((Number(l.qty) || 0) * (Number(l.price) || 0));
+    const m = r2((Number(String(l.qty || "0").replace(",", ".")) || 0) * (Number(String(l.price || "0").replace(",", ".")) || 0));
     return acc + (isBasit ? 0 : r2(m * ((l.kdv || h.kdv) / 100)));
   }, 0);
 
@@ -164,7 +163,7 @@ export default function EsnafMobilHome() {
     try {
       const seciliTarih = invoiceDate || new Date().toISOString().split("T")[0];
       const [y, m, g] = seciliTarih.split("-");
-      const tarih = `${g}.${m}.${y}`;
+            const tarih = `${g}/${m}/${y}`;
       const saat = new Date().toTimeString().slice(0, 8);
       const miktar = calcMode === "qty" ? (Number(qty) || 1) : 1;
       const birimFiyat = calcMode === "qty" ? (Number(unitPrice) || 0) : baseMatrah;
@@ -175,7 +174,7 @@ export default function EsnafMobilHome() {
         { malHizmet: aciklama, miktar, birim: "C62", birimFiyat: birimFiyat.toFixed(2), fiyat: baseMatrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: baseMatrah.toFixed(2), kdvOrani: isBasit ? 0 : h.kdv, vergiOrani: 0, kdvTutari: baseKdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" },
         ...extraLines.map(l => {
           const lQty = Number(l.qty) || 1;
-          const lPrice = Number(l.price) || 0;
+          const lPrice = Number(String(l.price || "0").replace(",", ".")) || 0;
           const lMatrah = r2(lQty * lPrice);
           const lKdvOran = isBasit ? 0 : (l.kdv || h.kdv);
           const lKdv = r2(lMatrah * (lKdvOran / 100));
@@ -201,7 +200,19 @@ export default function EsnafMobilHome() {
       const d = await res.json();
       if (!d.success) throw new Error(d.error);
       if (sadeceTaslak) {
-        alert("✅ Faturanız SMS gönderilmeden GİB Portal'a TASLAK olarak kaydedildi! GİB Portal'dan kontrol edebilirsiniz.");
+                setPreviewInvoice({
+          ettn: d.ettn,
+          tarih,
+          aliciTitle: aliciTitle || "Müşteri",
+          vkn: vkn.trim(),
+          kalemler: tumKalemler,
+          matrah,
+          kdv,
+          tev,
+          odenecek,
+          not: fullNote
+        });
+
         setLoading(false);
         return;
       }
@@ -239,6 +250,32 @@ export default function EsnafMobilHome() {
               <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={smsCode} onChange={e => setSmsCode(e.target.value)} placeholder="6 Haneli Kod" style={{ padding: "12px", fontSize: "18px", textAlign: "center", width: "160px", borderRadius: "12px", border: "2px solid #0c5460", fontWeight: 800, background: "#fff" }} required />
               <button type="submit" disabled={loading} style={{ background: "#16a34a", color: "#fff", border: "none", padding: "12px 18px", borderRadius: "12px", fontWeight: 800, cursor: "pointer" }}>{loading ? "..." : "Onayla"}</button>
             </form>
+          </div>
+        )}
+        {previewInvoice && (
+          <div style={{ background: "#fff", border: "2px solid #2563eb", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 4px 14px rgba(37,99,235,.15)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: "8px", marginBottom: "10px" }}>
+              <b style={{ color: "#1e3a8a", fontSize: "15px" }}>GİB Fatura Taslak Önizlemesi</b>
+              <button type="button" onClick={() => setPreviewInvoice(null)} style={{ background: "none", border: "none", color: "#dc2626", fontWeight: 800, cursor: "pointer" }}>Kapat</button>
+            </div>
+            <div style={{ fontSize: "13px", marginBottom: "8px" }}>
+              <div><b>Alıcı:</b> {previewInvoice.aliciTitle} ({previewInvoice.vkn})</div>
+              <div><b>Tarih:</b> {previewInvoice.tarih}</div>
+            </div>
+            <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "10px", marginBottom: "10px", fontSize: "12px" }}>
+              {previewInvoice.kalemler.map((k: any, i: number) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dashed #cbd5e1", padding: "4px 0" }}>
+                  <span>{i + 1}. {k.malHizmet} ({k.miktar} × {k.birimFiyat} TL)</span>
+                  <b>{k.fiyat} TL</b>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: "13px", textAlign: "right", marginBottom: "10px" }}>
+              <div>Matrah: <b>{previewInvoice.matrah.toFixed(2)} TL</b> | KDV: <b>{previewInvoice.kdv.toFixed(2)} TL</b></div>
+              {previewInvoice.tev > 0 && <div style={{ color: "#d97706" }}>Tevkifat: <b>-{previewInvoice.tev.toFixed(2)} TL</b></div>}
+              <div style={{ fontSize: "17px", color: "#16a34a", fontWeight: 900 }}>Ödenecek: {previewInvoice.odenecek.toFixed(2)} TL</div>
+            </div>
+            <button type="button" onClick={() => { setPreviewInvoice(null); faturaKes(false); }} style={{ width: "100%", padding: "12px", border: "none", borderRadius: "10px", background: "#16a34a", color: "#fff", fontWeight: 800, fontSize: "15px", cursor: "pointer" }}>Kontrol Ettim, Onayla ve SMS Gönder</button>
           </div>
         )}
 
