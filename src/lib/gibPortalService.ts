@@ -1,9 +1,8 @@
-// src/lib/gibPortalService.ts
 import crypto from 'crypto';
 
-const GIB_BASE_URL = 'https://earsivportal.efatura.gov.tr';
+const GIB_BASE_URL = 'https://efatura.gov.tr';
 
-const defaultHeaders = {
+const defaultHeaders: Record<string, string> = {
   'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
   'Accept': 'application/json, text/plain, */*',
   'Origin': GIB_BASE_URL,
@@ -11,9 +10,17 @@ const defaultHeaders = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
 };
 
-let activeSessionCookie = '';
+function packSession(token: string, cookie: string): string {
+  return cookie ? `${token}|||${cookie}` : token;
+}
 
-export async function gibLogin(kullaniciKodu: string, sifre: string) {
+function unpackSession(packed: string): { token: string; cookie: string } {
+  if (!packed) return { token: '', cookie: '' };
+  const [token, cookie = ''] = packed.split('|||');
+  return { token, cookie };
+}
+
+export async function gibLogin(kullaniciKodu: string, sifre: string): Promise<string> {
   const params = new URLSearchParams({
     assoscmd: 'anologin',
     rtype: 'json',
@@ -29,26 +36,27 @@ export async function gibLogin(kullaniciKodu: string, sifre: string) {
     body: params.toString()
   });
 
-  const cookies = typeof (res.headers as any).getSetCookie === 'function'
-    ? (res.headers as any).getSetCookie()
-    : [res.headers.get('set-cookie') || ''];
-  activeSessionCookie = cookies.map((c: string) => c.split(';')[0]).filter(Boolean).join('; ');
+  const setCookie = res.headers.get('set-cookie') || '';
+  const sessionCookie = setCookie
+    ? setCookie.split(',').map((c) => c.split(';')[0].trim()).join('; ')
+    : '';
 
   const data = await res.json();
   if (!data || !data.token) {
-    throw new Error(data?.messages?.[0]?.text || 'GİB Portal girişi başarısız.');
+    throw new Error(data?.messages?.[0]?.text || 'GİB Portal girişi başarısız. Kullanıcı kodu veya şifre hatalı.');
   }
 
-  // GİB oturumunu başlatan zorunlu kullanıcı bilgisi sorgusu
-  await gibDispatch(data.token, 'EARSIV_PORTAL_KULLANICI_BILGILERI_GETIR', 'RG_KULLANICI', {}).catch(() => null);
-
-  return data.token as string;
+  const packed = packSession(data.token, sessionCookie);
+  await gibDispatch(packed, 'EARSIV_PORTAL_KULLANICI_BILGILERI_GETIR', 'RG_KULLANICI', {}).catch(() => null);
+  return packed;
 }
 
-export async function gibDispatch(token: string, cmd: string, pageName: string, jpData: Record<string, any> = {}) {
+export async function gibDispatch(packedSession: string, cmd: string, pageName: string, jpData: any = {}) {
+  const { token, cookie } = unpackSession(packedSession);
+  const callid = `${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}-1`;
   const params = new URLSearchParams({
     cmd,
-    callid: `${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}-1`,
+    callid,
     pageName,
     token,
     jp: JSON.stringify(jpData)
@@ -58,7 +66,7 @@ export async function gibDispatch(token: string, cmd: string, pageName: string, 
     method: 'POST',
     headers: {
       ...defaultHeaders,
-      ...(activeSessionCookie ? { Cookie: activeSessionCookie } : {})
+      ...(cookie ? { Cookie: cookie } : {})
     },
     body: params.toString()
   });
@@ -70,13 +78,13 @@ export async function gibDispatch(token: string, cmd: string, pageName: string, 
   return data?.data !== undefined ? data.data : data;
 }
 
-export async function gibCheckRecipient(token: string, vknTckn: string) {
-  return await gibDispatch(token, 'SICIL_VEYA_MERNISTEN_BILGILERI_GETIR', 'RG_BASITFATURA', {
+export async function gibCheckRecipient(packedSession: string, vknTckn: string) {
+  return await gibDispatch(packedSession, 'SICIL_VEYA_MERNISTEN_BILGILERI_GETIR', 'RG_BASITFATURA', {
     vknTcknn: String(vknTckn || '').trim()
   });
 }
 
-export async function gibGetHistory(token: string, baslangic: string, bitis: string) {
+export async function gibGetHistory(packedSession: string, _start?: string, _end?: string) {
   const formatTr = (d: Date) => {
     const gun = String(d.getDate()).padStart(2, '0');
     const ay = String(d.getMonth() + 1).padStart(2, '0');
@@ -84,10 +92,8 @@ export async function gibGetHistory(token: string, baslangic: string, bitis: str
     return `${gun}/${ay}/${yil}`;
   };
 
-  // GİB'in maksimum 7 günlük sorgu kuralına uygun olarak son 63 günü 7'şer günlük dilimlere böler
   const now = new Date();
-  const ranges: { start: string; end: string }[] = [];
-
+  const ranges = [];
   for (let i = 0; i < 9; i++) {
     const endDate = new Date(now.getTime() - i * 7 * 86400000);
     const startDate = new Date(now.getTime() - (i * 7 + 6) * 86400000);
@@ -96,7 +102,7 @@ export async function gibGetHistory(token: string, baslangic: string, bitis: str
 
   const responses = await Promise.all(
     ranges.map((r) =>
-      gibDispatch(token, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
+      gibDispatch(packedSession, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
         baslangic: r.start,
         bitis: r.end,
         hangiTip: '5000/30000'
@@ -110,7 +116,7 @@ export async function gibGetHistory(token: string, baslangic: string, bitis: str
   }
 
   const seen = new Set();
-  return allResults.filter((item: any) => {
+  return allResults.filter((item) => {
     const id = item?.ettn || item?.faturaUuid;
     if (!id || seen.has(id) || item?.onayDurumu === 'Silinmiş') return false;
     seen.add(id);
@@ -118,10 +124,7 @@ export async function gibGetHistory(token: string, baslangic: string, bitis: str
   });
 }
 
-
-
-
-export async function gibCreateDraft(token: string, p: any) {
+export async function gibCreateDraft(packedSession: string, p: any) {
   const ettn = crypto.randomUUID();
   const payload = {
     faturaUuid: ettn,
@@ -136,22 +139,12 @@ export async function gibCreateDraft(token: string, p: any) {
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
     aliciSoyadi: p.aliciSoyadi || '',
-    binaAdi: '',
-    binaNo: '',
-    kapiNo: '',
-    kasabaKoy: '',
+    binaAdi: '', binaNo: '', kapiNo: '', kasabaKoy: '',
     vergiDairesi: p.vergiDairesi || '',
     ulke: 'Türkiye',
     bulvarcaddesokak: p.adres || '',
-    mahalleSemtIlce: '',
-    sehir: ' ',
-    postaKodu: '',
-    tel: '',
-    fax: '',
-    eposta: '',
-    websitesi: '',
-    iadeTable: [],
-    vergiCesidi: ' ',
+    mahalleSemtIlce: '', sehir: ' ', postaKodu: '', tel: '', fax: '', eposta: '', websitesi: '',
+    iadeTable: [], vergiCesidi: ' ',
     malHizmetTable: p.malHizmetTable,
     tip: 'İskonto',
     matrah: Number(p.matrah).toFixed(2),
@@ -162,28 +155,20 @@ export async function gibCreateDraft(token: string, p: any) {
     vergilerDahilToplamTutar: Number(p.vergilerDahil).toFixed(2),
     odenecekTutar: Number(p.odenecekTutar).toFixed(2),
     not: p.not || '',
-    siparisNumarasi: '',
-    siparisTarihi: '',
-    irsaliyeNumarasi: '',
-    irsaliyeTarihi: '',
-    fisNo: '',
-    fisTarihi: '',
-    fisSaati: ' ',
-    fisTipi: ' ',
-    zRaporNo: '',
-    okcSeriNo: ''
+    siparisNumarasi: '', siparisTarihi: '', irsaliyeNumarasi: '', irsaliyeTarihi: '',
+    fisNo: '', fisTarihi: '', fisSaati: ' ', fisTipi: ' ', zRaporNo: '', okcSeriNo: ''
   };
 
-  await gibDispatch(token, 'EARSIV_PORTAL_FATURA_OLUSTUR', 'RG_BASITFATURA', payload);
+  await gibDispatch(packedSession, 'EARSIV_PORTAL_FATURA_OLUSTUR', 'RG_BASITFATURA', payload);
   return ettn;
 }
 
-export async function gibGetPhoneAndSendSms(token: string) {
-  const telData = await gibDispatch(token, 'EARSIV_PORTAL_TELEFONNO_SORGULA', 'RG_SMSONAY', {});
+export async function gibGetPhoneAndSendSms(packedSession: string) {
+  const telData = await gibDispatch(packedSession, 'EARSIV_PORTAL_TELEFONNO_SORGULA', 'RG_SMSONAY', {});
   const cepTel = telData?.telefon || '';
   if (!cepTel) throw new Error('GİB Portal üzerinde kayıtlı cep telefonu bulunamadı.');
 
-  const smsRes = await gibDispatch(token, 'EARSIV_PORTAL_SMSSIFRE_GONDER', 'RG_SMSONAY', {
+  const smsRes = await gibDispatch(packedSession, 'EARSIV_PORTAL_SMSSIFRE_GONDER', 'RG_SMSONAY', {
     CEPTEL: cepTel,
     KCEPTEL: false,
     TIP: ''
@@ -191,8 +176,8 @@ export async function gibGetPhoneAndSendSms(token: string) {
   return { oid: smsRes?.oid, maskedPhone: cepTel };
 }
 
-export async function gibConfirmSms(token: string, smsSifre: string, oid: string, ettn: string) {
-  return await gibDispatch(token, '0lQQGJvkEypYSQDQ', 'RG_SMSONAY', {
+export async function gibConfirmSms(packedSession: string, smsSifre: string, oid: string, ettn: string) {
+  return await gibDispatch(packedSession, '0lQQGJvkEypYSQDQ', 'RG_SMSONAY', {
     SIFRE: String(smsSifre || '').trim(),
     OID: oid,
     OPR: 1,
