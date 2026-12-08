@@ -61,9 +61,18 @@ export default function EsnafMobilHome() {
   const isBasit = taxRegime === "basit";
   const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+    const extraMatrah = extraLines.reduce((acc, l) => acc + r2((Number(l.qty) || 0) * (Number(l.price) || 0)), 0);
+  const extraKdv = extraLines.reduce((acc, l) => {
+    const m = r2((Number(l.qty) || 0) * (Number(l.price) || 0));
+    return acc + (isBasit ? 0 : r2(m * ((l.kdv || h.kdv) / 100)));
+  }, 0);
+
   const raw = calcMode === "qty" ? r2((Number(qty) || 1) * (Number(unitPrice) || 0)) : r2(Number(rawAmount) || 0);
-  const matrah = isBasit ? raw : r2(kdvDahil ? raw / (1 + h.kdv / 100) : raw);
-  const kdv = isBasit ? 0 : r2(matrah * (h.kdv / 100));
+  const baseMatrah = isBasit ? raw : r2(kdvDahil ? raw / (1 + h.kdv / 100) : raw);
+  const baseKdv = isBasit ? 0 : r2(baseMatrah * (h.kdv / 100));
+
+  const matrah = r2(baseMatrah + extraMatrah);
+  const kdv = r2(baseKdv + extraKdv);
   const kdvToplam = r2(matrah + kdv);
   const tevAktif = !isBasit && h.tevOran > 0 && isKurumsal && kdvToplam > 12000;
   const tev = tevAktif ? r2(kdv * h.tevOran) : 0;
@@ -109,7 +118,8 @@ export default function EsnafMobilHome() {
     } catch {}
     setHistLoading(false);
   };
-    const yenidenKes = async (inv: any) => {
+
+  const yenidenKes = async (inv: any) => {
     const ettn = inv.ettn || inv.faturaUuid;
     if (!ettn) return;
     setHistLoading(true);
@@ -121,20 +131,24 @@ export default function EsnafMobilHome() {
         setVkn(det.vknTckn || "");
         const title = det.aliciUnvan || `${det.aliciAdi || ""} ${det.aliciSoyadi || ""}`.trim();
         setAliciTitle(title); setAliciVd(det.vergiDairesi || ""); setAliciStatus(`✅ ${title}`);
-        const ilkKalem = Array.isArray(det.malHizmetTable) ? det.malHizmetTable[0] : null;
-        if (ilkKalem) {
-          setCustomDesc(ilkKalem.malHizmet || "");
-          const m = Number(String(ilkKalem.miktar || "1").replace(",", ".")) || 1;
-          const bf = Number(String(ilkKalem.birimFiyat || "0").replace(",", ".")) || 0;
-          if (m > 1 && bf > 0) {
-            setCalcMode("qty");
-            setKdvDahil(false);
-            setQty(String(m));
-            setUnitPrice(String(bf));
+        const liste = Array.isArray(det.malHizmetTable) ? det.malHizmetTable : [];
+        if (liste.length > 0) {
+          const ilk = liste[0];
+          setCustomDesc(ilk.malHizmet || "");
+          const m = Number(String(ilk.miktar || "1").replace(",", ".")) || 1;
+          const bf = Number(String(ilk.birimFiyat || "0").replace(",", ".")) || 0;
+          if (liste.length > 1 || (m > 1 && bf > 0)) {
+            setCalcMode("qty"); setKdvDahil(false); setQty(String(m)); setUnitPrice(String(bf));
           } else {
             const toplam = Number(String(det.odenecekTutar || "0").replace(",", "."));
             setCalcMode("total"); setKdvDahil(true); setRawAmount(String(toplam));
           }
+          setExtraLines(liste.slice(1).map((k: any) => ({
+            desc: k.malHizmet || "Ek Hizmet",
+            qty: String(Number(String(k.miktar || "1").replace(",", ".")) || 1),
+            price: String(Number(String(k.birimFiyat || "0").replace(",", ".")) || 0),
+            kdv: Number(k.kdvOrani) || h.kdv
+          })));
         }
         setTab("Kes");
       }
@@ -142,20 +156,32 @@ export default function EsnafMobilHome() {
     setHistLoading(false);
   };
 
-  const faturaKes = async () => {
+  const faturaKes = async (sadeceTaslak = false) => {
     if (!gibUser || !gibPass) { setTab("Ayar"); return alert("Lütfen önce GİB Kullanıcı Kodu ve Şifrenizi girin."); }
     if (vkn.trim().length < 10) return alert("Geçerli 10 veya 11 haneli VKN/TCKN girin.");
     if (odenecek <= 0) return alert("Lütfen geçerli bir tutar girin.");
     setLoading(true);
     try {
-      const [y, m, g] = invoiceDate.split("-");
+      const seciliTarih = invoiceDate || new Date().toISOString().split("T")[0];
+      const [y, m, g] = seciliTarih.split("-");
       const tarih = `${g}.${m}.${y}`;
       const saat = new Date().toTimeString().slice(0, 8);
       const miktar = calcMode === "qty" ? (Number(qty) || 1) : 1;
-      const birimFiyat = calcMode === "qty" ? (Number(unitPrice) || 0) : matrah;
+      const birimFiyat = calcMode === "qty" ? (Number(unitPrice) || 0) : baseMatrah;
       const aciklama = customDesc.trim() || h.ad;
       const payLabel = pay === "kart" ? "Kredi Kartı" : (pay === "havale" ? "Havale/EFT" : "Nakit");
       const fullNote = [plakaNot, `Ödeme: ${payLabel}`].filter(Boolean).join(" | ");
+      const tumKalemler = [
+        { malHizmet: aciklama, miktar, birim: "C62", birimFiyat: birimFiyat.toFixed(2), fiyat: baseMatrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: baseMatrah.toFixed(2), kdvOrani: isBasit ? 0 : h.kdv, vergiOrani: 0, kdvTutari: baseKdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" },
+        ...extraLines.map(l => {
+          const lQty = Number(l.qty) || 1;
+          const lPrice = Number(l.price) || 0;
+          const lMatrah = r2(lQty * lPrice);
+          const lKdvOran = isBasit ? 0 : (l.kdv || h.kdv);
+          const lKdv = r2(lMatrah * (lKdvOran / 100));
+          return { malHizmet: l.desc || "Ek Hizmet Bedeli", miktar: lQty, birim: "C62", birimFiyat: lPrice.toFixed(2), fiyat: lMatrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: lMatrah.toFixed(2), kdvOrani: lKdvOran, vergiOrani: 0, kdvTutari: lKdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" };
+        })
+      ];
       const res = await fetch("/api/gib/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -167,18 +193,22 @@ export default function EsnafMobilHome() {
             aliciAdi: !isKurumsal ? (aliciTitle.split(" ")[0] || "SAYIN") : "",
             aliciSoyadi: !isKurumsal ? (aliciTitle.split(" ").slice(1).join(" ") || "MÜŞTERİ") : "",
             vergiDairesi: aliciVd,
-            malHizmetTable: [{ malHizmet: aciklama, miktar, birim: "C62", birimFiyat: birimFiyat.toFixed(2), fiyat: matrah.toFixed(2), iskontoOrani: 0, iskontoTutari: "0", iskontoNedeni: "", malHizmetTutari: matrah.toFixed(2), kdvOrani: isBasit ? 0 : h.kdv, vergiOrani: 0, kdvTutari: kdv.toFixed(2), vergininKdvTutari: "0", ozelMatrahTutari: "0", hesaplananotvtevkifatakatkisi: "0" }],
+            malHizmetTable: tumKalemler,
             matrah, kdvTutar: kdv, vergilerDahil: kdvToplam, odenecekTutar: odenecek, not: fullNote
           }
         })
       });
       const d = await res.json();
       if (!d.success) throw new Error(d.error);
+      if (sadeceTaslak) {
+        alert("✅ Faturanız SMS gönderilmeden GİB Portal'a TASLAK olarak kaydedildi! GİB Portal'dan kontrol edebilirsiniz.");
+        setLoading(false);
+        return;
+      }
       setSmsStep({ token: d.token, ettn: d.ettn, oid: d.oid, maskedPhone: d.maskedPhone });
     } catch (err: any) { alert("GİB Hatası: " + err.message); }
     setLoading(false);
   };
-
 
   const onaylaSms = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,7 +297,21 @@ export default function EsnafMobilHome() {
               <div style={{ marginTop: "10px", display: "flex", gap: "14px", fontSize: "13px", fontWeight: 700 }}>
                 <span onClick={() => setKdvDahil(true)} style={{ cursor: "pointer" }}>{kdvDahil ? "🔘" : "⚪"} KDV Dahil</span>
                 <span onClick={() => setKdvDahil(false)} style={{ cursor: "pointer" }}>{!kdvDahil ? "🔘" : "⚪"} KDV Hariç</span>
-              </div>
+              </div>              {extraLines.map((line, lIdx) => (
+                <div key={lIdx} style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "10px", padding: "10px", marginTop: "8px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#1e3a8a" }}>{lIdx + 2}. KALEM</span>
+                    <button type="button" onClick={() => setExtraLines(extraLines.filter((_, idx2) => idx2 !== lIdx))} style={{ color: "#dc2626", background: "none", border: "none", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>Sil</button>
+                  </div>
+                  <input type="text" value={line.desc} onChange={e => { const n = [...extraLines]; n[lIdx].desc = e.target.value; setExtraLines(n); }} placeholder="Açıklama" style={{ width: "100%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "13px", fontWeight: 700, marginBottom: "6px" }} />
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
+                    <input type="number" value={line.qty} onChange={e => { const n = [...extraLines]; n[lIdx].qty = e.target.value; setExtraLines(n); }} placeholder="Adet/Gün" style={{ width: "100%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "14px", fontWeight: 700 }} />
+                    <input type="number" inputMode="decimal" value={line.price} onChange={e => { const n = [...extraLines]; n[lIdx].price = e.target.value; setExtraLines(n); }} placeholder="Birim Fiyat" style={{ width: "100%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "14px", fontWeight: 700 }} />
+                  </div>
+                </div>
+              ))}
+              <button type="button" onClick={() => { setCalcMode("qty"); setKdvDahil(false); setExtraLines([...extraLines, { desc: "", qty: "1", price: "", kdv: h.kdv }]); }} style={{ width: "100%", marginTop: "8px", padding: "8px", border: "1px dashed #2563eb", borderRadius: "10px", background: "#eff6ff", color: "#1e3a8a", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}>+ Yeni Kalem / Satır Ekle</button>
+
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px", marginTop: "10px" }}>
                 {(["nakit", "kart", "havale"] as const).map(p => (
                   <button key={p} type="button" onClick={() => setPay(p)} style={{ padding: "8px", border: "2px solid #cbd5e1", borderRadius: "10px", background: pay === p ? "#1e3a8a" : "#f8fafc", color: pay === p ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "12px" }}>{p.toUpperCase()}</button>
@@ -279,7 +323,9 @@ export default function EsnafMobilHome() {
                 {tevAktif && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", color: "#fbbf24", marginBottom: "5px" }}><span>Tevkifat:</span><b>-{tev.toFixed(2)} TL</b></div>}
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "21px", fontWeight: 900, borderTop: "1px solid rgba(255,255,255,.2)", paddingTop: "8px", marginTop: "6px", color: "#38bdf8" }}><span>ÖDENECEK:</span><span>{odenecek.toFixed(2)} TL</span></div>
               </div>
-              <button type="button" onClick={faturaKes} disabled={loading} style={{ width: "100%", padding: "16px", border: "none", borderRadius: "14px", background: "#16a34a", color: "#fff", fontSize: "18px", fontWeight: 900, cursor: "pointer", marginTop: "12px" }}>{loading ? "GİB PORTAL'A İLETİLİYOR..." : "FATURAYI KES VE GÖNDER"}</button>
+                            <button type="button" onClick={() => faturaKes(true)} disabled={loading} style={{ width: "100%", padding: "12px", border: "2px solid #2563eb", borderRadius: "12px", background: "#eff6ff", color: "#1e3a8a", fontSize: "14px", fontWeight: 800, cursor: "pointer", marginTop: "12px" }}>GİB PORTAL'A TASLAK KAYDET (Önizle)</button>
+              <button type="button" onClick={() => faturaKes(false)} disabled={loading} style={{ width: "100%", padding: "16px", border: "none", borderRadius: "14px", background: "#16a34a", color: "#fff", fontSize: "18px", fontWeight: 900, cursor: "pointer", marginTop: "10px" }}>{loading ? "GİB PORTAL'A İLETİLİYOR..." : "FATURAYI KES VE GÖNDER"}</button>
+
             </div>
           </div>
         )}
