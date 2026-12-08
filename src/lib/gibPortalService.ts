@@ -10,6 +10,15 @@ const defaultHeaders: Record<string, string> = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
 };
 
+async function safeJson(res: Response) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('GİB e-Arşiv Portal sunucuları şu an yoğun veya bakımda. Lütfen 1-2 dakika sonra tekrar deneyin.');
+  }
+}
+
 function packSession(token: string, cookie: string): string {
   return cookie ? `${token}|||${cookie}` : token;
 }
@@ -41,7 +50,7 @@ export async function gibLogin(kullaniciKodu: string, sifre: string): Promise<st
     ? setCookie.split(',').map((c) => c.split(';')[0].trim()).join('; ')
     : '';
 
-  const data = await res.json();
+  const data = await safeJson(res);
   if (!data || !data.token) {
     throw new Error(data?.messages?.[0]?.text || 'GİB Portal girişi başarısız. Kullanıcı kodu veya şifre hatalı.');
   }
@@ -71,18 +80,18 @@ export async function gibDispatch(packedSession: string, cmd: string, pageName: 
     body: params.toString()
   });
 
-  const data = await res.json();
+  const data = await safeJson(res);
   if (data?.error) {
     throw new Error(data?.messages?.[0]?.text || 'GİB servis hatası oluştu.');
   }
   return data?.data !== undefined ? data.data : data;
 }
-
 export async function gibCheckRecipient(packedSession: string, vknTckn: string) {
   return await gibDispatch(packedSession, 'SICIL_VEYA_MERNISTEN_BILGILERI_GETIR', 'RG_BASITFATURA', {
     vknTcknn: String(vknTckn || '').trim()
   });
 }
+
 
 export async function gibGetHistory(packedSession: string, _start?: string, _end?: string) {
   const formatTr = (d: Date) => {
