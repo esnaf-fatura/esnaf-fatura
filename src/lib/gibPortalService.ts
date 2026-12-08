@@ -62,13 +62,28 @@ export async function gibCheckRecipient(token: string, vknTckn: string) {
 }
 
 export async function gibGetHistory(token: string, baslangic: string, bitis: string) {
-  return await gibDispatch(token, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
-    baslangic,
-    bitis,
-    hangiTip: '5000/30000',
-    table: []
-  });
+  const [duzenlenen, taslak] = await Promise.all([
+    gibDispatch(token, 'EARSIV_PORTAL_DUZENLENEN_BELGELERI_GETIR', 'RG_BASITDUZENLENEN', {
+      baslangic,
+      bitis,
+      hangiTip: '5000/30000',
+      table: []
+    }).catch(() => []),
+    gibDispatch(token, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
+      baslangic,
+      bitis,
+      hangiTip: '5000/30000',
+      table: []
+    }).catch(() => [])
+  ]);
+
+  const listA = Array.isArray(duzenlenen) ? duzenlenen : (Array.isArray(duzenlenen?.data) ? duzenlenen.data : []);
+  const listB = Array.isArray(taslak) ? taslak : (Array.isArray(taslak?.data) ? taslak.data : []);
+  return [...listA, ...listB].filter((item: any) => item && (item.ettn || item.faturaUuid || item.belgeNumarasi));
 }
+
+
+
 
 export async function gibCreateDraft(token: string, p: any) {
   const ettn = crypto.randomUUID();
