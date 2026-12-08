@@ -1,7 +1,8 @@
 // src/lib/gibPortalService.ts
 import crypto from 'crypto';
 
-const GIB_BASE_URL = 'https:earsivportal.efatura.gov.tr';
+const GIB_BASE_URL = 'https://earsivportal.efatura.gov.tr';
+
 const defaultHeaders = {
   'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
   'Accept': 'application/json, text/plain, */*',
@@ -9,6 +10,8 @@ const defaultHeaders = {
   'Referer': `${GIB_BASE_URL}/intragiris.html`,
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
 };
+
+let activeSessionCookie = '';
 
 export async function gibLogin(kullaniciKodu: string, sifre: string) {
   const params = new URLSearchParams({
@@ -26,25 +29,37 @@ export async function gibLogin(kullaniciKodu: string, sifre: string) {
     body: params.toString()
   });
 
+  const cookies = typeof (res.headers as any).getSetCookie === 'function'
+    ? (res.headers as any).getSetCookie()
+    : [res.headers.get('set-cookie') || ''];
+  activeSessionCookie = cookies.map((c: string) => c.split(';')[0]).filter(Boolean).join('; ');
+
   const data = await res.json();
   if (!data || !data.token) {
-    throw new Error(data?.messages?.[0]?.text || 'GİB Portal girişi başarısız. Kullanıcı kodu veya şifre hatalı.');
+    throw new Error(data?.messages?.[0]?.text || 'GİB Portal girişi başarısız.');
   }
+
+  // GİB oturumunu başlatan zorunlu kullanıcı bilgisi sorgusu
+  await gibDispatch(data.token, 'EARSIV_PORTAL_KULLANICI_BILGILERI_GETIR', 'RG_KULLANICI', {}).catch(() => null);
+
   return data.token as string;
 }
 
 export async function gibDispatch(token: string, cmd: string, pageName: string, jpData: Record<string, any> = {}) {
   const params = new URLSearchParams({
-    callid: crypto.randomUUID().replace(/-/g, '').slice(0, 13),
-    token,
     cmd,
+    callid: `${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}-1`,
     pageName,
+    token,
     jp: JSON.stringify(jpData)
   });
 
   const res = await fetch(`${GIB_BASE_URL}/earsiv-services/dispatch`, {
     method: 'POST',
-    headers: defaultHeaders,
+    headers: {
+      ...defaultHeaders,
+      ...(activeSessionCookie ? { Cookie: activeSessionCookie } : {})
+    },
     body: params.toString()
   });
 
@@ -52,7 +67,7 @@ export async function gibDispatch(token: string, cmd: string, pageName: string, 
   if (data?.error) {
     throw new Error(data?.messages?.[0]?.text || 'GİB servis hatası oluştu.');
   }
-  return data?.data;
+  return data?.data !== undefined ? data.data : data;
 }
 
 export async function gibCheckRecipient(token: string, vknTckn: string) {
@@ -62,24 +77,45 @@ export async function gibCheckRecipient(token: string, vknTckn: string) {
 }
 
 export async function gibGetHistory(token: string, baslangic: string, bitis: string) {
-  const [duzenlenen, taslak] = await Promise.all([
-    gibDispatch(token, 'EARSIV_PORTAL_DUZENLENEN_BELGELERI_GETIR', 'RG_BASITDUZENLENEN', {
-      baslangic,
-      bitis,
-      hangiTip: '5000/30000',
-      table: []
-    }).catch(() => []),
-    gibDispatch(token, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
-      baslangic,
-      bitis,
-      hangiTip: '5000/30000',
-      table: []
-    }).catch(() => [])
-  ]);
+  const formatTr = (d: Date) => {
+    const gun = String(d.getDate()).padStart(2, '0');
+    const ay = String(d.getMonth() + 1).padStart(2, '0');
+    const yil = d.getFullYear();
+    return `${gun}/${ay}/${yil}`;
+  };
 
-  const listA = Array.isArray(duzenlenen) ? duzenlenen : (Array.isArray(duzenlenen?.data) ? duzenlenen.data : []);
-  const listB = Array.isArray(taslak) ? taslak : (Array.isArray(taslak?.data) ? taslak.data : []);
-  return [...listA, ...listB].filter((item: any) => item && (item.ettn || item.faturaUuid || item.belgeNumarasi));
+  // GİB'in maksimum 7 günlük sorgu kuralına uygun olarak son 63 günü 7'şer günlük dilimlere böler
+  const now = new Date();
+  const ranges: { start: string; end: string }[] = [];
+
+  for (let i = 0; i < 9; i++) {
+    const endDate = new Date(now.getTime() - i * 7 * 86400000);
+    const startDate = new Date(now.getTime() - (i * 7 + 6) * 86400000);
+    ranges.push({ start: formatTr(startDate), end: formatTr(endDate) });
+  }
+
+  const responses = await Promise.all(
+    ranges.map((r) =>
+      gibDispatch(token, 'EARSIV_PORTAL_TASLAKLARI_GETIR', 'RG_BASITTASLAKLAR', {
+        baslangic: r.start,
+        bitis: r.end,
+        hangiTip: '5000/30000'
+      }).catch(() => [])
+    )
+  );
+
+  const allResults: any[] = [];
+  for (const res of responses) {
+    if (Array.isArray(res)) allResults.push(...res);
+  }
+
+  const seen = new Set();
+  return allResults.filter((item: any) => {
+    const id = item?.ettn || item?.faturaUuid;
+    if (!id || seen.has(id) || item?.onayDurumu === 'Silinmiş') return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 
