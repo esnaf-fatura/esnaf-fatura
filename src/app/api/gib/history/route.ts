@@ -7,8 +7,11 @@ export async function POST(req: Request) {
     const { gibUser, gibPass, action, ettn } = body;
     const token = await gibLogin(gibUser, gibPass);
 
-    if (action === 'detail' && ettn) {
-      const detail = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GETIR', 'RG_BASITTASLAKLAR', { ettn });
+        if (action === 'detail' && ettn) {
+      let detail = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GETIR', 'RG_BASITFATURA', { ettn, onayDurumu: 'Onaylandı' }).catch(() => null);
+      if (!detail || !detail.malHizmetTable) {
+        detail = await gibDispatch(token, 'EARSIV_PORTAL_FATURA_GETIR', 'RG_BASITTASLAKLAR', { ettn }).catch(() => null);
+      }
       return NextResponse.json({ success: true, detail });
     }
 

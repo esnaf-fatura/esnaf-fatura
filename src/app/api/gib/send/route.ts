@@ -12,10 +12,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, ettn, result });
     }
 
-    // AŞAMA 1: Taslak Oluştur ve GİB SMS Şifresi Gönder
-    const { gibUser, gibPass, invoice } = body;
+    // AŞAMA 1: Taslak Oluştur (onlyDraft ise SMS gönderme!)
+    const { gibUser, gibPass, invoice, onlyDraft } = body;
     const token = await gibLogin(gibUser, gibPass);
     const ettn = await gibCreateDraft(token, invoice);
+
+    if (onlyDraft) {
+      return NextResponse.json({ success: true, token, ettn, onlyDraft: true });
+    }
+
     const smsInfo = await gibGetPhoneAndSendSms(token);
 
     return NextResponse.json({

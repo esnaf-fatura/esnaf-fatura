@@ -186,7 +186,7 @@ export default function EsnafMobilHome() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          gibUser, gibPass,
+                    gibUser, gibPass, onlyDraft: sadeceTaslak,
           invoice: {
             tarih, saat, vknTckn: vkn.trim(),
             aliciUnvan: isKurumsal ? (aliciTitle || "KURUMSAL MÜŞTERİ") : "",
