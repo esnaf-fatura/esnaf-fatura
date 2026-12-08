@@ -29,7 +29,7 @@ export default function EsnafMobilHome() {
   const [aliciTitle, setAliciTitle] = useState("");
   const [aliciVd, setAliciVd] = useState("");
   const [aliciStatus, setAliciStatus] = useState("");
-    const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().split("T")[0]);
+    const [invoiceDate, setInvoiceDate] = useState("");
   const [customDesc, setCustomDesc] = useState("");
   const [grup, setGrup] = useState<"yuk" | "yolcu">("yuk");
   const [idx, setIdx] = useState(0);
@@ -53,6 +53,8 @@ export default function EsnafMobilHome() {
     const plk = localStorage.getItem("esnaffatura_plaka") || "";
     setGibUser(u); setGibPass(p); setTaxRegime(r); setPlakaNot(plk);
     if (u && p) setGibConnected(true);
+        setInvoiceDate(new Date().toISOString().split("T")[0]);
+
   }, []);
   const h = KATALOG[grup][idx] || KATALOG[grup][0];
   const isKurumsal = vkn.trim().length === 10;
