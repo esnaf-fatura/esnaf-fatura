@@ -140,7 +140,7 @@ export async function gibGetHistory(packedSession: string, _start?: string, _end
 }
 
 export async function gibCreateDraft(packedSession: string, p: any) {
-    const ettn = globalThis.crypto.randomUUID().toUpperCase();
+    const ettn = crypto.randomUUID().toLowerCase();
   const payload = {
     ettn,
     faturaUuid: ettn,
@@ -150,7 +150,7 @@ export async function gibCreateDraft(packedSession: string, p: any) {
     paraBirimi: 'TRY',
     dovzTLkur: '0',
     faturaTipi: p.faturaTipi || 'SATIS',
-    hangiTip: '5000/30000',
+        hangiTip: Number(p.odenecekTutar) > 5000/30000 ? 'EARSIV' : '5000/30000',
     vknTckn: p.vknTckn,
     aliciUnvan: p.aliciUnvan || '',
     aliciAdi: p.aliciAdi || '',
