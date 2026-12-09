@@ -306,7 +306,7 @@ export default function EsnafMobilHome() {
           </div>
         )}
 
-        {tab === "Gelen" && <GelenFisPanel />}
+        {tab === "Gelen" && <GelenFisPanel history={history} />}
         {(tab === "Gecmis" || tab === "Iptal") && (
           <GidenIptalPanel
             mode={tab === "Iptal" ? "Iptal" : "Giden"}

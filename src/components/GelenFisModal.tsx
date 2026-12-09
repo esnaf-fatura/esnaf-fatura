@@ -4,7 +4,7 @@ import Tesseract from "tesseract.js";
 
 const GIDER_TURLERI = ["Akaryakıt / Yakıt Gideri", "Bakım, Onarım ve Yedek Parça", "Diğer Vergi Resim ve Harçlar ( GVK 40/6 )"];
 
-export default function GelenFisPanel() {
+export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
   const [list, setList] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [scan, setScan] = useState(false);
@@ -37,20 +37,7 @@ export default function GelenFisPanel() {
     } catch { setGibMsg("GİB bağlantı hatası."); }
   };
 
-  const indirExcelCsv = () => {
-    if (list.length === 0) return alert("İndirilecek kayıt bulunamadı.");
-    const baslik = "Tarih;Satici VKN;Satici Unvan;Defter Beyan Gider Turu;KDV Orani;Matrah;KDV Tutari;Toplam Tutar\n";
-    const satirlar = list.map(x => {
-      const matrah = (Number(x.tutar||0) / (1 + x.kdv / 100)).toFixed(2).replace(".", ",");
-      const kdvTut = (Number(x.tutar||0) - Number(matrah.replace(",", "."))).toFixed(2).replace(".", ",");
-      return `${x.tarih};${x.vkn || ""};${x.satici};${(x.gider_turu||x.giderTuru) || ""};${x.kdv};${matrah};${kdvTut};${Number(x.tutar||0).toFixed(2).replace(".", ",")}`;
-    }).join("\n");
-    const blob = new Blob(["\uFEFF" + baslik + satirlar], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `esnaf-gider-dbs-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-  };
+  const indirExcelCsv=()=>{if(list.length===0&&history.length===0)return alert("İndirilecek gelir veya gider kaydı bulunamadı.");const baslik="Yon;Tarih;Belge No;VKN-TCKN;Unvan;Defter Beyan Kalemi;KDV Orani;Matrah;KDV Tutari;Toplam Tutar\n";const gelirRows=history.map((g:any)=>{const tot=Number(String(g.odenecekTutar||"0").replace(",","."))||0;const mat=(tot/1.20).toFixed(2).replace(".",",");const kdvT=(tot-Number(mat.replace(",","."))).toFixed(2).replace(".",",");return `GELIR (GIDEN FATURA);${g.belgeTarihi||""};${g.belgeNumarasi||"e-Arsiv"};${g.aliciVknTckn||""};${(g.aliciUnvanAdSoyad||g.aliciUnvan||"").replace(/;/g," ")};Yolcu / Yuk Tasima Geliri;20;${mat};${kdvT};${tot.toFixed(2).replace(".",",")}`;});const giderRows=list.map((x:any)=>{const val=Number(x.tutar)||0;const kdvOr=Number(x.kdv)||0;const mat=(val/(1+kdvOr/100)).toFixed(2).replace(".",",");const kdvT=(val-Number(mat.replace(",","."))).toFixed(2).replace(".",",");return `GIDER (OKC FISI);${x.tarih||""};OKC-${x.id};${x.vkn||""};${String(x.satici||"").replace(/;/g," ")};${x.gider_turu||x.giderTuru||""};${kdvOr};${mat};${kdvT};${val.toFixed(2).replace(".",",")}`;});const blob=new Blob(["\uFEFF"+baslik+[...gelirRows,...giderRows].join("\n")],{type:"text/csv;charset=utf-8;"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`esnaf-dbs-gelir-gider-${new Date().toISOString().slice(0,10)}.csv`;a.click();};
 
   const parseTrNum = (raw: string) => {
     const clean = raw.replace(/\./g, "").replace(",", ".");
