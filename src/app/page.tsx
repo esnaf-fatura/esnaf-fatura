@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import GelenFisPanel from "../components/GelenFisModal";
+import GidenIptalPanel from "../components/GidenIptalPanel";
 
 const KATALOG = {
   yuk: [
@@ -17,7 +19,8 @@ const KATALOG = {
 };
 
 export default function EsnafMobilHome() {
-  const [tab, setTab] = useState<"Kes" | "Gecmis" | "Ayar">("Kes");
+    const [tab, setTab] = useState<"Kes" | "Gecmis" | "Gelen" | "Iptal" | "Ayar">("Gecmis");
+  const [showBanner, setShowBanner] = useState(true);
   const [gibUser, setGibUser] = useState("");
   const [gibPass, setGibPass] = useState("");
   const [taxRegime, setTaxRegime] = useState<"gercek" | "basit">("gercek");
@@ -53,7 +56,8 @@ export default function EsnafMobilHome() {
     const r = (localStorage.getItem("esnaffatura_regime") as "gercek" | "basit") || "gercek";
     const plk = localStorage.getItem("esnaffatura_plaka") || "";
     setGibUser(u); setGibPass(p); setTaxRegime(r); setPlakaNot(plk);
-    if (u && p) setGibConnected(true);
+        if (u && p) { setGibConnected(true); fetch("/api/gib/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser: u, gibPass: p }) }).then(r => r.json()).then(d => { if (d.success) setHistory(d.invoices || []); }).catch(() => {}); }
+
     
   }, []);
   const h = KATALOG[grup][idx] || KATALOG[grup][0];
@@ -277,165 +281,53 @@ export default function EsnafMobilHome() {
     window.open("https://wa.me" + encodeURIComponent(mesaj), "_blank");
   };
 
-  return (
-    <div style={{ minHeight: "100vh", background: "#f1f5f9", color: "#0f172a", fontFamily: "sans-serif" }}>
-      <div style={{ background: "linear-gradient(135deg,#0f172a,#1e3a8a)", color: "#fff", padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div><h1 style={{ margin: 0, fontSize: "20px" }}>Esnaf Fatura</h1><span style={{ fontSize: "11px", opacity: 0.85 }}>Hızlı e-Arşiv & GİB Portal</span></div>
-        <span style={{ padding: "4px 10px", borderRadius: "99px", fontSize: "11px", fontWeight: 800, background: gibConnected ? "#dcfce7" : "#fef3c7", color: gibConnected ? "#166534" : "#92400e" }}>{gibConnected ? "GİB BAĞLI" : "GİRİŞ BEKLİYOR"}</span>
+    return (
+    <div style={{ minHeight: "100vh", background: "#eef2f6", color: "#0f172a", fontFamily: "sans-serif" }}>
+      <div style={{ background: "#144968", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div><div style={{ fontSize: "19px", fontWeight: 900 }}>Esnaf Fatura</div><div style={{ fontSize: "11px", opacity: 0.85 }}>{plakaNot || "Cepten Hızlı GİB e-Arşiv"}</div></div>
+        <button type="button" onClick={() => setTab("Ayar")} style={{ padding: "5px 10px", borderRadius: "99px", border: "none", fontSize: "11px", fontWeight: 800, background: gibConnected ? "#dcfce7" : "#fef3c7", color: gibConnected ? "#166534" : "#92400e" }}>{gibConnected ? `● ${gibUser}` : "GİB Bağla"}</button>
       </div>
 
-      <div style={{ maxWidth: "480px", margin: "0 auto", padding: "14px 14px 85px" }}>
-        {smsStep && (
-          <div style={{ background: "#d1ecf1", border: "2px solid #0c5460", padding: "16px", borderRadius: "16px", marginBottom: "14px", textAlign: "center" }}>
-            <b style={{ color: "#0c5460", display: "block", marginBottom: "6px" }}>GİB SMS Onayı ({smsStep.maskedPhone})</b>
-            <form onSubmit={onaylaSms} style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
-              <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={smsCode} onChange={e => setSmsCode(e.target.value)} placeholder="6 Haneli Kod" style={{ padding: "12px", fontSize: "18px", textAlign: "center", width: "160px", borderRadius: "12px", border: "2px solid #0c5460", fontWeight: 800, background: "#fff" }} required />
-              <button type="submit" disabled={loading} style={{ background: "#16a34a", color: "#fff", border: "none", padding: "12px 18px", borderRadius: "12px", fontWeight: 800, cursor: "pointer" }}>{loading ? "..." : "Onayla"}</button>
-            </form>
-          </div>
-        )}
-                {previewInvoice && (
-          <div style={{ background: "#fff", border: "2px solid #1e3a8a", borderRadius: "16px", padding: "12px", marginBottom: "14px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <b style={{ color: "#1e3a8a", fontSize: "14px" }}>GİB Portal Fatura Görünümü</b>
-              <button type="button" onClick={() => setPreviewInvoice(null)} style={{ background: "none", border: "none", color: "#dc2626", fontWeight: 800, cursor: "pointer" }}>Kapat ✕</button>
-            </div>
-            <iframe srcDoc={previewInvoice.draftHtml} style={{ width: "100%", height: "440px", border: "1px solid #cbd5e1", borderRadius: "8px", background: "#fff", marginBottom: "10px" }} title="GİB Orijinal Taslak" />
-            <button type="button" onClick={() => { setPreviewInvoice(null); faturaKes(false); }} style={{ width: "100%", padding: "14px", border: "none", borderRadius: "10px", background: "#16a34a", color: "#fff", fontWeight: 800, fontSize: "15px", cursor: "pointer" }}>Kontrol Ettim, Onayla ve SMS Gönder</button>
-          </div>
-        )}
-
-
-        {tab === "Kes" && (
-          <div>
-            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
-              <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>1. ALICI VKN VEYA TC KİMLİK NO</div>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <input type="tel" maxLength={11} value={vkn} onChange={e => { setVkn(e.target.value); if (e.target.value.trim().length >= 10) sorgulaVkn(e.target.value); }} placeholder="10 veya 11 hane girin" style={{ width: "100%", padding: "13px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "17px", fontWeight: 700 }} />
-                <button type="button" onClick={() => sorgulaVkn()} style={{ padding: "0 16px", border: "none", borderRadius: "12px", background: "#2563eb", color: "#fff", fontWeight: 800, cursor: "pointer" }}>Sorgula</button>
-              </div>
-              {aliciStatus && <div style={{ marginTop: "8px", fontSize: "13px", fontWeight: 700, color: "#1e3a8a" }}>{aliciStatus}</div>}
-            </div>
-            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: "8px" }}>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>FATURA TARİHİ</div>
-                  <input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} style={{ width: "100%", padding: "10px", border: "2px solid #cbd5e1", borderRadius: "10px", fontSize: "14px", fontWeight: 700 }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>FATURA AÇIKLAMASI</div>
-                  <input type="text" value={customDesc} onChange={e => setCustomDesc(e.target.value)} placeholder={h.ad} style={{ width: "100%", padding: "10px", border: "2px solid #cbd5e1", borderRadius: "10px", fontSize: "14px", fontWeight: 700 }} />
-                </div>
-              </div>
-            </div>
-
-            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
-              <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>2. HİZMET TÜRÜ (NACE)</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
-                <button type="button" onClick={() => { setGrup("yolcu"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yolcu" ? "#1e3a8a" : "#f8fafc", color: grup === "yolcu" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yolcu Taşıma (49.39)</button>
-                <button type="button" onClick={() => { setGrup("yuk"); setIdx(0); }} style={{ padding: "12px", border: "2px solid #1e3a8a", borderRadius: "12px", background: grup === "yuk" ? "#1e3a8a" : "#f8fafc", color: grup === "yuk" ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}>Yük Taşıma (49.41)</button>
-                </div>
-              {KATALOG[grup].map((item, i) => (
-                <button key={i} type="button" onClick={() => setIdx(i)} style={{ width: "100%", padding: "12px 14px", border: idx === i ? "2px solid #2563eb" : "2px solid #e2e8f0", borderRadius: "12px", background: idx === i ? "#eff6ff" : "#fff", color: idx === i ? "#1e3a8a" : "#0f172a", fontWeight: 700, fontSize: "14px", cursor: "pointer", marginBottom: "7px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>{item.ad}</span>
-                  <span style={{ padding: "3px 8px", borderRadius: "99px", fontSize: "11px", fontWeight: 800, background: "#dbeafe", color: "#1e40af" }}>%{item.kdv} KDV</span>
-                </button>
-              ))}
-            </div>
-            <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", marginBottom: "14px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                <span style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>3. TUTAR GİRİŞİ</span>
-                <div style={{ display: "flex", gap: "4px" }}>
-                  <button type="button" onClick={() => setCalcMode("total")} style={{ padding: "6px 10px", border: "1px solid #cbd5e1", borderRadius: "8px", background: calcMode === "total" ? "#1e3a8a" : "#f8fafc", color: calcMode === "total" ? "#fff" : "#0f172a", fontWeight: 700, fontSize: "11px" }}>Toplam Tutar</button>
-                  <button type="button" onClick={() => setCalcMode("qty")} style={{ padding: "6px 10px", border: "1px solid #cbd5e1", borderRadius: "8px", background: calcMode === "qty" ? "#1e3a8a" : "#f8fafc", color: calcMode === "qty" ? "#fff" : "#0f172a", fontWeight: 700, fontSize: "11px" }}>Kişi / Adet × Fiyat</button>
-                </div>
-              </div>
-              {calcMode === "total" ? (
-                <input type="number" inputMode="decimal" value={rawAmount} onChange={e => setRawAmount(e.target.value)} placeholder="Örn: 1500" style={{ width: "100%", padding: "13px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "18px", fontWeight: 800 }} />
-              ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-                  <input type="number" value={qty} onChange={e => setQty(e.target.value)} placeholder="Adet / Kişi" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700 }} />
-                  <input type="number" inputMode="decimal" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} placeholder="Birim Fiyat" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700 }} />
-                </div>
-              )}
-              <div style={{ marginTop: "10px", display: "flex", gap: "14px", fontSize: "13px", fontWeight: 700 }}>
-                <span onClick={() => setKdvDahil(true)} style={{ cursor: "pointer" }}>{kdvDahil ? "🔘" : "⚪"} KDV Dahil</span>
-                <span onClick={() => setKdvDahil(false)} style={{ cursor: "pointer" }}>{!kdvDahil ? "🔘" : "⚪"} KDV Hariç</span>
-              </div>              {extraLines.map((line, lIdx) => (
-                <div key={lIdx} style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "10px", padding: "10px", marginTop: "8px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#1e3a8a" }}>{lIdx + 2}. KALEM</span>
-                    <button type="button" onClick={() => setExtraLines(extraLines.filter((_, idx2) => idx2 !== lIdx))} style={{ color: "#dc2626", background: "none", border: "none", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>Sil</button>
-                  </div>
-                  <input type="text" value={line.desc} onChange={e => { const n = [...extraLines]; n[lIdx].desc = e.target.value; setExtraLines(n); }} placeholder="Açıklama" style={{ width: "100%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "13px", fontWeight: 700, marginBottom: "6px" }} />
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-                    <input type="number" value={line.qty} onChange={e => { const n = [...extraLines]; n[lIdx].qty = e.target.value; setExtraLines(n); }} placeholder="Adet/Gün" style={{ width: "100%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "14px", fontWeight: 700 }} />
-                    <input type="number" inputMode="decimal" value={line.price} onChange={e => { const n = [...extraLines]; n[lIdx].price = e.target.value; setExtraLines(n); }} placeholder="Birim Fiyat" style={{ width: "100%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "14px", fontWeight: 700 }} />
-                  </div>
-                </div>
-              ))}
-              <button type="button" onClick={() => { setCalcMode("qty"); setKdvDahil(false); setExtraLines([...extraLines, { desc: "", qty: "1", price: "", kdv: h.kdv }]); }} style={{ width: "100%", marginTop: "8px", padding: "8px", border: "1px dashed #2563eb", borderRadius: "10px", background: "#eff6ff", color: "#1e3a8a", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}>+ Yeni Kalem / Satır Ekle</button>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px", marginTop: "10px" }}>
-                {(["nakit", "kart", "havale"] as const).map(p => (
-                  <button key={p} type="button" onClick={() => setPay(p)} style={{ padding: "8px", border: "2px solid #cbd5e1", borderRadius: "10px", background: pay === p ? "#1e3a8a" : "#f8fafc", color: pay === p ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "12px" }}>{p.toUpperCase()}</button>
-                ))}
-              </div>
-              <div style={{ background: "#0f172a", color: "#fff", borderRadius: "14px", padding: "14px", marginTop: "12px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "5px" }}><span>Hizmet Bedeli (Matrah):</span><b>{matrah.toFixed(2)} TL</b></div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "5px" }}><span>KDV (%{isBasit ? 0 : h.kdv}):</span><b>{kdv.toFixed(2)} TL</b></div>
-                {tevAktif && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", color: "#fbbf24", marginBottom: "5px" }}><span>Tevkifat:</span><b>-{tev.toFixed(2)} TL</b></div>}
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "21px", fontWeight: 900, borderTop: "1px solid rgba(255,255,255,.2)", paddingTop: "8px", marginTop: "6px", color: "#38bdf8" }}><span>ÖDENECEK:</span><span>{odenecek.toFixed(2)} TL</span></div>
-              </div>
-                            <button type="button" onClick={() => faturaKes(true)} disabled={loading} style={{ width: "100%", padding: "12px", border: "2px solid #2563eb", borderRadius: "12px", background: "#eff6ff", color: "#1e3a8a", fontSize: "14px", fontWeight: 800, cursor: "pointer", marginTop: "12px" }}>GİB PORTAL'A TASLAK KAYDET (Önizle)</button>
-              <button type="button" onClick={() => faturaKes(false)} disabled={loading} style={{ width: "100%", padding: "16px", border: "none", borderRadius: "14px", background: "#16a34a", color: "#fff", fontSize: "18px", fontWeight: 900, cursor: "pointer", marginTop: "10px" }}>{loading ? "GİB PORTAL'A İLETİLİYOR..." : "FATURAYI KES VE GÖNDER"}</button>
-
-            </div>
-          </div>
-        )}
-
-        {tab === "Gecmis" && (
-          <div style={{ background: "#fff", borderRadius: "16px", padding: "16px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}><b style={{ fontSize: "16px" }}>GİB Geçmiş Faturalarım</b><button type="button" onClick={yukleGecmis} style={{ padding: "6px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontWeight: 700 }}>{histLoading ? "..." : "Yenile"}</button></div>
-            {history.length === 0 ? <p style={{ fontSize: "14px", color: "#64748b" }}>Kayıtlı fatura bulunamadı. Yenile butonuna basın.</p> : history.map((inv, i) => (
-              <div key={i} style={{ borderBottom: "1px solid #e2e8f0", padding: "10px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                <div><b style={{ fontSize: "13px" }}>{inv.aliciUnvanAdSoyad || inv.aliciVknTckn}</b><div style={{ fontSize: "12px", color: "#64748b" }}>{inv.belgeTarihi} • {inv.odenecekTutar} TL</div></div>
-                <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                  <button type="button" onClick={() => acGibPdf(inv)} style={{ background: "#0f172a", color: "#fff", border: "none", padding: "7px 9px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>PDF</button>
-                  <button type="button" onClick={() => paylasWhatsapp(inv)} style={{ background: "#16a34a", color: "#fff", border: "none", padding: "7px 9px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>WP</button>
-                  <button type="button" onClick={() => yenidenKes(inv)} style={{ background: "#2563eb", color: "#fff", border: "none", padding: "7px 9px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}>Yeniden Kes</button>
-                </div>
-
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tab === "Ayar" && (
-          <form onSubmit={ayarKaydet} style={{ background: "#fff", borderRadius: "16px", padding: "16px", boxShadow: "0 2px 10px rgba(0,0,0,.05)" }}>
-            <b style={{ fontSize: "16px", display: "block", marginBottom: "12px" }}>GİB Portal & Esnaf Ayarları</b>
-            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>GİB Kullanıcı Kodu (8 Hane)</div>
-            <input type="text" value={gibUser} onChange={e => setGibUser(e.target.value)} placeholder="Örn: 27817345" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700, marginBottom: "10px" }} required />
-            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>GİB Şifre</div>
-            <input type="password" value={gibPass} onChange={e => setGibPass(e.target.value)} placeholder="GİB Portal şifreniz" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700, marginBottom: "10px" }} required />
-            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>Mükellefiyet Türü</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
-              <button type="button" onClick={() => setTaxRegime("gercek")} style={{ padding: "10px", border: "2px solid #1e3a8a", borderRadius: "10px", background: taxRegime === "gercek" ? "#1e3a8a" : "#fff", color: taxRegime === "gercek" ? "#fff" : "#0f172a", fontWeight: 700 }}>Gerçek Usul (KDV)</button>
-              <button type="button" onClick={() => setTaxRegime("basit")} style={{ padding: "10px", border: "2px solid #1e3a8a", borderRadius: "10px", background: taxRegime === "basit" ? "#1e3a8a" : "#fff", color: taxRegime === "basit" ? "#fff" : "#0f172a", fontWeight: 700 }}>Basit Usul (%0)</button>
-            </div>
-            <div style={{ fontSize: "12px", fontWeight: 700, marginBottom: "4px" }}>Sabit Fatura Notu / Plaka No</div>
-            <input type="text" value={plakaNot} onChange={e => setPlakaNot(e.target.value)} placeholder="Örn: 09 C 1234 Plakalı Araç" style={{ width: "100%", padding: "12px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "15px", fontWeight: 700, marginBottom: "12px" }} />
-            <button type="submit" style={{ width: "100%", padding: "14px", border: "none", borderRadius: "12px", background: "#1e3a8a", color: "#fff", fontSize: "16px", fontWeight: 800, cursor: "pointer" }}>Kaydet ve GİB Bağla</button>
-            {ayarMsg && <div style={{ marginTop: "10px", fontSize: "13px", fontWeight: 700 }}>{ayarMsg}</div>}
-          </form>
-        )}
+      <div style={{ background: "#144968", color: "#fff", padding: "6px 8px 16px", borderBottomLeftRadius: "20px", borderBottomRightRadius: "20px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "4px", textAlign: "center" }}>
+        <button type="button" onClick={() => setTab("Gelen")} style={{ background: tab === "Gelen" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", borderRight: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>↓<br/>Gelen<br/>Faturalar</button>
+        <button type="button" onClick={() => { setTab("Gecmis"); if (history.length === 0) yukleGecmis(); }} style={{ background: tab === "Gecmis" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", borderRight: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>↑<br/>Giden<br/>Faturalar</button>
+        <button type="button" onClick={() => setTab("Kes")} style={{ background: tab === "Kes" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", borderRight: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>＋<br/>Yeni<br/>Fatura</button>
+        <button type="button" onClick={() => { setTab("Iptal"); if (history.length === 0) yukleGecmis(); }} style={{ background: tab === "Iptal" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>⊗<br/>İptal<br/>Talebi</button>
       </div>
 
-      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "space-around", padding: "12px 0", zIndex: 20 }}>
-        <button type="button" onClick={() => setTab("Kes")} style={{ background: "none", border: "none", fontSize: "14px", fontWeight: 800, color: tab === "Kes" ? "#1e3a8a" : "#64748b", cursor: "pointer" }}>Fatura Kes</button>
-        <button type="button" onClick={() => { setTab("Gecmis"); yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "14px", fontWeight: 800, color: tab === "Gecmis" ? "#1e3a8a" : "#64748b", cursor: "pointer" }}>Geçmiş</button>
-        <button type="button" onClick={() => setTab("Ayar")} style={{ background: "none", border: "none", fontSize: "14px", fontWeight: 800, color: tab === "Ayar" ? "#1e3a8a" : "#64748b", cursor: "pointer" }}>Ayarlar</button>
+      <div style={{ maxWidth: "480px", margin: "0 auto", padding: "12px 12px 95px" }}>
+        {showBanner && (
+          <div style={{ background: "#fff", border: "1px solid #cbd5e1", borderRadius: "14px", padding: "10px 12px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ background: "#144968", color: "#fff", fontWeight: 900, fontSize: "12px", padding: "9px 8px", borderRadius: "10px" }}>GİB</div>
+            <div style={{ fontSize: "11.5px", color: "#334155", flex: 1 }}><b>1 Ocak 2027 Geçişi:</b> Kestiğiniz faturaların 7 günlük iptal süresini ve gider ÖKC fişlerinizi haftalık kontrol etmeyi unutmayın.</div>
+            <button type="button" onClick={() => setShowBanner(false)} style={{ background: "none", border: "none", color: "#94a3b8", fontSize: "16px", fontWeight: 700 }}>✕</button>
+          </div>
+        )}
+
+        {tab === "Gelen" && <GelenFisPanel />}
+        {(tab === "Gecmis" || tab === "Iptal") && (
+          <GidenIptalPanel
+            mode={tab === "Iptal" ? "Iptal" : "Giden"}
+            history={history}
+            histLoading={histLoading}
+            onRefresh={yukleGecmis}
+            onPdf={acGibPdf}
+            onWp={paylasWhatsapp}
+            onRepeat={yenidenKes}
+            onGoIptal={() => setTab("Iptal")}
+          />
+        )}
+      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1px solid #e2e8f0", display: "grid", gridTemplateColumns: "1fr 1fr 72px 1fr 1fr", alignItems: "center", padding: "6px 4px 10px", zIndex: 30 }}>
+        <button type="button" onClick={() => { setTab("Gecmis"); if (history.length === 0) yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Gecmis" ? "#144968" : "#64748b" }}>🏠<br/>Gidenler</button>
+        <button type="button" onClick={() => setTab("Gelen")} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Gelen" ? "#144968" : "#64748b" }}>📷<br/>Gelen/Fiş</button>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "-24px" }}>
+          <button type="button" onClick={() => setTab("Kes")} style={{ width: "54px", height: "54px", borderRadius: "50%", border: "4px solid #fff", background: "#2196f3", color: "#fff", fontSize: "26px", fontWeight: 700, boxShadow: "0 4px 12px rgba(33,150,243,0.45)" }}>+</button>
+        </div>
+        <button type="button" onClick={() => { setTab("Iptal"); if (history.length === 0) yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Iptal" ? "#144968" : "#64748b" }}>⊗<br/>İptal</button>
+        <button type="button" onClick={() => setTab("Ayar")} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Ayar" ? "#144968" : "#64748b" }}>⚙️<br/>GİB Ayar</button>
       </div>
     </div>
+</div>
   );
 }
+
