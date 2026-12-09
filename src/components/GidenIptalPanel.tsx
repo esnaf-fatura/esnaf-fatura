@@ -18,16 +18,9 @@ export default function GidenIptalPanel({ mode, history, histLoading, onRefresh,
   const [paid, setPaid] = useState<Record<string, boolean>>({});
   const [payModal, setPayModal] = useState<any>(null);
 
-  useEffect(() => {
-    try { setPaid(JSON.parse(localStorage.getItem("esnaffatura_paid_map") || "{}")); } catch {}
-  }, []);
+  useEffect(()=>{const u=localStorage.getItem("esnaffatura_gib_user")||"";if(u)fetch("/api/paid",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gibUser:u,action:"list"})}).then(r=>r.json()).then(d=>{if(d.success)setPaid(d.map||{});}).catch(()=>{});},[]);
 
-  const togglePaid = (id: string, val: boolean) => {
-    const next = { ...paid, [id]: val };
-    setPaid(next);
-    localStorage.setItem("esnaffatura_paid_map", JSON.stringify(next));
-    setPayModal(null);
-  };
+  const togglePaid=async(id:string,val:boolean)=>{const next={...paid,[id]:val};setPaid(next);setPayModal(null);const u=localStorage.getItem("esnaffatura_gib_user")||"";if(u)fetch("/api/paid",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gibUser:u,action:"set",ettn:id,isPaid:val})}).catch(()=>{});};
 
   const parseDate = (s: string) => {
     if (!s) return null;

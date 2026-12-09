@@ -18,9 +18,7 @@ export default function GelenFisPanel() {
   const [img, setImg] = useState("");
   const [viewImg, setViewImg] = useState<string | null>(null);
 
-  useEffect(() => {
-    try { setList(JSON.parse(localStorage.getItem("esnaffatura_expenses") || "[]")); } catch {}
-  }, []);
+  const loadDb=async()=>{const u=localStorage.getItem("esnaffatura_gib_user")||"";if(!u)return;try{const r=await fetch("/api/expenses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gibUser:u,action:"list"})});const d=await r.json();if(d.success)setList(d.items||[]);}catch{}};useEffect(()=>{loadDb();},[]);
   const sorgulaSaticiVkn = async (targetVkn: string) => {
     const q = targetVkn.replace(/\D/g, "");
     if (q.length < 10) return setGibMsg("10 veya 11 haneli VKN/TCKN girin.");
@@ -43,9 +41,9 @@ export default function GelenFisPanel() {
     if (list.length === 0) return alert("İndirilecek kayıt bulunamadı.");
     const baslik = "Tarih;Satici VKN;Satici Unvan;Defter Beyan Gider Turu;KDV Orani;Matrah;KDV Tutari;Toplam Tutar\n";
     const satirlar = list.map(x => {
-      const matrah = (x.tutar / (1 + x.kdv / 100)).toFixed(2).replace(".", ",");
-      const kdvTut = (x.tutar - Number(matrah.replace(",", "."))).toFixed(2).replace(".", ",");
-      return `${x.tarih};${x.vkn || ""};${x.satici};${x.giderTuru || ""};${x.kdv};${matrah};${kdvTut};${x.tutar.toFixed(2).replace(".", ",")}`;
+      const matrah = (Number(x.tutar||0) / (1 + x.kdv / 100)).toFixed(2).replace(".", ",");
+      const kdvTut = (Number(x.tutar||0) - Number(matrah.replace(",", "."))).toFixed(2).replace(".", ",");
+      return `${x.tarih};${x.vkn || ""};${x.satici};${(x.gider_turu||x.giderTuru) || ""};${x.kdv};${matrah};${kdvTut};${Number(x.tutar||0).toFixed(2).replace(".", ",")}`;
     }).join("\n");
     const blob = new Blob(["\uFEFF" + baslik + satirlar], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
@@ -91,17 +89,9 @@ export default function GelenFisPanel() {
     setScan(false);
   };
 
-  const kaydet = (e: React.FormEvent) => {
-    e.preventDefault();
-    const val = Number(String(tutar).replace(",", ".")) || 0;
-    if (val <= 0) return alert("Geçerli bir tutar girin.");
-    const next = [{ id: Date.now(), tarih, vkn, satici: satici || "Genel Gider", giderTuru, tutar: val, kdv, img: img || undefined }, ...list];
-    setList(next);
-    try { localStorage.setItem("esnaffatura_expenses", JSON.stringify(next)); } catch {}
-    setVkn(""); setSatici(""); setTutar(""); setImg(""); setGibMsg(""); setOpen(false);
-  };
+  const kaydet=async(e:React.FormEvent)=>{e.preventDefault();const val=Number(String(tutar).replace(",","."))||0;if(val<=0)return alert("Geçerli bir tutar girin.");const u=localStorage.getItem("esnaffatura_gib_user")||"";if(!u)return alert("Önce GİB Ayar sekmesinden giriş yapın.");try{const r=await fetch("/api/expenses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gibUser:u,action:"add",tarih,vkn,satici:satici||"Genel Gider",giderTuru,tutar:val,kdv,img})});const d=await r.json();if(d.success)setList(d.items||[]);}catch{}setVkn("");setSatici("");setTutar("");setImg("");setGibMsg("");setOpen(false);};
 
-  const toplam = list.reduce((a, b) => a + b.tutar, 0);
+  const toplam = list.reduce((a, b) => a + Number(b.tutar||0), 0);
 
   return (
     <div style={{ background: "#fff", borderRadius: "16px", padding: "14px" }}>
@@ -114,8 +104,8 @@ export default function GelenFisPanel() {
       </div>
       {list.map(x => (
         <div key={x.id} style={{ borderTop: "1px solid #e2e8f0", padding: "10px 0", display: "flex", justifyContent: "space-between" }}>
-          <div><b style={{ fontSize: "13px" }}>↓ {x.satici}</b><div style={{ fontSize: "11px", color: "#144968", fontWeight: 700 }}>{x.giderTuru}</div><div style={{ fontSize: "11px", color: "#64748b" }}>{x.tarih} {x.vkn ? `• VKN: ${x.vkn}` : ""} • %{x.kdv}</div></div>
-          <div style={{ textAlign: "right" }}><b style={{ fontSize: "14px" }}>{x.tutar.toFixed(2)} TL</b><div style={{ marginTop: "4px" }}>{x.img && <button type="button" onClick={() => setViewImg(x.img)} style={{ fontSize: "10px", marginRight: "4px" }}>Gör</button>}<button type="button" onClick={() => { const n = list.filter(i => i.id !== x.id); setList(n); localStorage.setItem("esnaffatura_expenses", JSON.stringify(n)); }} style={{ fontSize: "10px", color: "#dc2626" }}>Sil</button></div></div>
+          <div><b style={{ fontSize: "13px" }}>↓ {x.satici}</b><div style={{ fontSize: "11px", color: "#144968", fontWeight: 700 }}>{(x.gider_turu||x.giderTuru)}</div><div style={{ fontSize: "11px", color: "#64748b" }}>{x.tarih} {x.vkn ? `• VKN: ${x.vkn}` : ""} • %{x.kdv}</div></div>
+          <div style={{ textAlign: "right" }}><b style={{ fontSize: "14px" }}>{Number(x.tutar||0).toFixed(2)} TL</b><div style={{ marginTop: "4px" }}>{x.img && <button type="button" onClick={() => setViewImg(x.img)} style={{ fontSize: "10px", marginRight: "4px" }}>Gör</button>}<button type="button" onClick={() => { const n = list.filter(i => i.id !== x.id); setList(n); localStorage.setItem("esnaffatura_expenses", JSON.stringify(n)); }} style={{ fontSize: "10px", color: "#dc2626" }}>Sil</button></div></div>
         </div>
       ))}
       {open && (
