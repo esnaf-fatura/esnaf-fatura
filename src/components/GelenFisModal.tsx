@@ -9,7 +9,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
   const [open, setOpen] = useState(false);
   const [scan, setScan] = useState(false);
   const [gibMsg, setGibMsg] = useState("");
-  const [vkn, setVkn] = useState("");
+  const [vkn, setVkn] = useState("");const [fisNo, setFisNo] = useState("");
   const [satici, setSatici] = useState("");
   const [giderTuru, setGiderTuru] = useState(GIDER_TURLERI[0]);
   const [tutar, setTutar] = useState("");
@@ -37,7 +37,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
     } catch { setGibMsg("GİB bağlantı hatası."); }
   };
 
-  const indirExcelCsv=()=>{if(list.length===0&&history.length===0)return alert("İndirilecek gelir veya gider kaydı bulunamadı.");const baslik="Yon;Tarih;Belge No;VKN-TCKN;Unvan;Defter Beyan Kalemi;KDV Orani;Matrah;KDV Tutari;Toplam Tutar\n";const gelirRows=history.map((g:any)=>{const tot=Number(String(g.odenecekTutar||"0").replace(",","."))||0;const mat=(tot/1.20).toFixed(2).replace(".",",");const kdvT=(tot-Number(mat.replace(",","."))).toFixed(2).replace(".",",");return `GELIR (GIDEN FATURA);${g.belgeTarihi||""};${g.belgeNumarasi||"e-Arsiv"};${g.aliciVknTckn||""};${(g.aliciUnvanAdSoyad||g.aliciUnvan||"").replace(/;/g," ")};Yolcu / Yuk Tasima Geliri;20;${mat};${kdvT};${tot.toFixed(2).replace(".",",")}`;});const giderRows=list.map((x:any)=>{const val=Number(x.tutar)||0;const kdvOr=Number(x.kdv)||0;const mat=(val/(1+kdvOr/100)).toFixed(2).replace(".",",");const kdvT=(val-Number(mat.replace(",","."))).toFixed(2).replace(".",",");return `GIDER (OKC FISI);${x.tarih||""};OKC-${x.id};${x.vkn||""};${String(x.satici||"").replace(/;/g," ")};${x.gider_turu||x.giderTuru||""};${kdvOr};${mat};${kdvT};${val.toFixed(2).replace(".",",")}`;});const blob=new Blob(["\uFEFF"+baslik+[...gelirRows,...giderRows].join("\n")],{type:"text/csv;charset=utf-8;"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`esnaf-dbs-gelir-gider-${new Date().toISOString().slice(0,10)}.csv`;a.click();};
+  const indirExcelCsv=()=>{if(list.length===0&&history.length===0)return alert("İndirilecek gelir veya gider kaydı bulunamadı.");const baslik="Yon;Tarih;Belge No;VKN-TCKN;Unvan;Defter Beyan Kalemi;KDV Orani;Matrah;KDV Tutari;Toplam Tutar\n";const gelirRows=history.map((g:any)=>{const tot=Number(String(g.odenecekTutar ? g.odenecekTutar : (g.toplamTutar ? g.toplamTutar : (g.vergilerDahilToplamTutar ? g.vergilerDahilToplamTutar : "0"))).replace(",","."))||0;const mat=(tot/1.20).toFixed(2).replace(".",",");const kdvT=(tot-Number(mat.replace(",","."))).toFixed(2).replace(".",",");return `GELIR (GIDEN FATURA);${g.belgeTarihi||""};${g.belgeNumarasi||"e-Arsiv"};${g.aliciVknTckn||""};${(g.aliciUnvanAdSoyad||g.aliciUnvan||"").replace(/;/g," ")};Yolcu / Yuk Tasima Geliri;20;${mat};${kdvT};${tot.toFixed(2).replace(".",",")}`;});const giderRows=list.map((x:any)=>{const val=Number(x.tutar)||0;const kdvOr=Number(x.kdv)||0;const mat=(val/(1+kdvOr/100)).toFixed(2).replace(".",",");const kdvT=(val-Number(mat.replace(",","."))).toFixed(2).replace(".",",");return `GIDER (OKC FISI);${x.tarih||""};${x.fis_no ? x.fis_no : "OKC-" + x.id};${x.vkn||""};${String(x.satici||"").replace(/;/g," ")};${x.gider_turu||x.giderTuru||""};${kdvOr};${mat};${kdvT};${val.toFixed(2).replace(".",",")}`;});const blob=new Blob(["\uFEFF"+baslik+[...gelirRows,...giderRows].join("\n")],{type:"text/csv;charset=utf-8;"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`esnaf-dbs-gelir-gider-${new Date().toISOString().slice(0,10)}.csv`;a.click();};
 
   const parseTrNum = (raw: string) => {
     const clean = raw.replace(/\./g, "").replace(",", ".");
@@ -60,7 +60,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
         const cleanVkn = vknMatch[1].replace(/\D/g, "").slice(0, 11);
         if (cleanVkn.length >= 10) { setVkn(cleanVkn); await sorgulaSaticiVkn(cleanVkn); }
       }
-      const dm = text.match(/(\d{2})[./-](\d{2})[./-](20\d{2})/);
+      const fm = text.match(/(?:FIS|FİŞ|FİS)\s*(?:NO|N0|NUMARASI)?\s*[:.-]?\s*(\d{1,8})/i);if(fm)setFisNo(fm[1]);const dm = text.match(/(\d{2})[./-](\d{2})[./-](20\d{2})/);
       if (dm) setTarih(`${dm[3]}-${dm[2]}-${dm[1]}`);
 
       const topMatch = text.match(/(?:TOPLAM|GENEL\s*TOPLAM|TOP|ÖDENECEK|TUTAR)[^\d*]{0,18}\*?\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})/i);
@@ -76,7 +76,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
     setScan(false);
   };
 
-  const kaydet=async(e:React.FormEvent)=>{e.preventDefault();const val=Number(String(tutar).replace(",","."))||0;if(val<=0)return alert("Geçerli bir tutar girin.");const u=localStorage.getItem("esnaffatura_gib_user")||"";if(!u)return alert("Önce GİB Ayar sekmesinden giriş yapın.");try{const r=await fetch("/api/expenses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gibUser:u,action:"add",tarih,vkn,satici:satici||"Genel Gider",giderTuru,tutar:val,kdv,img})});const d=await r.json();if(d.success)setList(d.items||[]);}catch{}setVkn("");setSatici("");setTutar("");setImg("");setGibMsg("");setOpen(false);};
+  const kaydet=async(e:React.FormEvent)=>{e.preventDefault();const val=Number(String(tutar).replace(",","."))||0;if(val<=0)return alert("Geçerli bir tutar girin.");const u=localStorage.getItem("esnaffatura_gib_user")||"";if(!u)return alert("Önce GİB Ayar sekmesinden giriş yapın.");try{const r=await fetch("/api/expenses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gibUser:u,action:"add",tarih,vkn,satici:satici||"Genel Gider",giderTuru,tutar:val,kdv,fisNo,img})});const d=await r.json();if(d.success)setList(d.items||[]);}catch{}setVkn("");setFisNo("");setSatici("");setTutar("");setImg("");setGibMsg("");setOpen(false);};
 
   const toplam = list.reduce((a, b) => a + Number(b.tutar||0), 0);
 
@@ -100,7 +100,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
           <form onSubmit={kaydet} style={{ background: "#fff", borderRadius: "16px", padding: "16px", width: "100%", maxWidth: "380px" }}>
             <b style={{ fontSize: "15px", display: "block", marginBottom: "8px" }}>📷 Akıllı VKN & Gider Fişi Okuyucu</b>
             <label style={{ display: "block", padding: "12px", border: "2px dashed #144968", borderRadius: "10px", background: "#eff6ff", textAlign: "center", fontSize: "12px", fontWeight: 800, color: "#144968", marginBottom: "8px" }}>{scan ? "⏳ Fiş okunuyor..." : (img ? "✅ Fotoğraf Yüklendi" : "📷 Fiş Fotoğrafı Çek / Seç")}<input type="file" accept="image/*" capture="environment" onChange={onFile} style={{ display: "none" }} /></label>
-            <div style={{ display: "flex", gap: "6px", marginBottom: "4px" }}><input type="text" inputMode="numeric" maxLength={11} value={vkn} onChange={e => { setVkn(e.target.value); if (e.target.value.length >= 10) sorgulaSaticiVkn(e.target.value); }} placeholder="Satıcı VKN / TCKN" style={{ flex: 1, padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "13px", fontWeight: 700 }} /><button type="button" onClick={() => sorgulaSaticiVkn(vkn)} style={{ padding: "0 10px", borderRadius: "8px", border: "none", background: "#144968", color: "#fff", fontSize: "11px", fontWeight: 800 }}>GİB Bul</button></div>
+            <div style={{ display: "flex", gap: "6px", marginBottom: "4px" }}><input type="text" inputMode="numeric" maxLength={11} value={vkn} onChange={e => { setVkn(e.target.value); if (e.target.value.length >= 10) sorgulaSaticiVkn(e.target.value); }} placeholder="VKN / TCKN" style={{ flex: 1, padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "13px", fontWeight: 700 }} /><input type="text" value={fisNo} onChange={e => setFisNo(e.target.value)} placeholder="Fiş No" style={{ width: "82px", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "13px", fontWeight: 700 }} /><button type="button" onClick={() => sorgulaSaticiVkn(vkn)} style={{ padding: "0 10px", borderRadius: "8px", border: "none", background: "#144968", color: "#fff", fontSize: "11px", fontWeight: 800 }}>GİB Bul</button></div>
             {gibMsg && <div style={{ fontSize: "11px", fontWeight: 700, color: "#144968", marginBottom: "6px" }}>{gibMsg}</div>}
             <input type="text" value={satici} onChange={e => setSatici(e.target.value)} placeholder="Resmi Satıcı Ünvanı" style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", marginBottom: "8px", fontSize: "13px", fontWeight: 700 }} required />
             <select value={giderTuru} onChange={e => setGiderTuru(e.target.value)} style={{ width: "100%", padding: "9px", border: "1px solid #144968", borderRadius: "8px", marginBottom: "8px", fontSize: "13px", fontWeight: 700 }}>{GIDER_TURLERI.map(g => <option key={g} value={g}>{g}</option>)}</select>
