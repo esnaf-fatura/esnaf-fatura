@@ -2,15 +2,7 @@
 import { useState, useEffect } from "react";
 import Tesseract from "tesseract.js";
 
-const GIDER_TURLERI = [
-  "Akaryakıt / Yakıt Gideri",
-  "Bakım, Onarım & Yedek Parça",
-  "Lastik & Yıkama Gideri",
-  "Otoyol, Köprü & Otopark",
-  "Haberleşme / Telefon / İnternet",
-  "Kırtasiye & Genel İşletme Gideri",
-  "Yemek & Temsil Ağırlama"
-];
+const GIDER_TURLERI = ["Akaryakıt / Yakıt Gideri", "Bakım, Onarım ve Yedek Parça", "Diğer Vergi Resim ve Harçlar ( GVK 40/6 )"];
 
 export default function GelenFisPanel() {
   const [list, setList] = useState<any[]>([]);
