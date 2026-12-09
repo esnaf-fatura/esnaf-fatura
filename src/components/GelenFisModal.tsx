@@ -44,6 +44,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
     return Number(clean) || 0;
   };
   const rotImg=(s:string,d:number):Promise<string>=>new Promise<string>(r=>{const i=new Image();i.onload=()=>{const sc=Math.min(1,1100/Math.max(i.width,i.height)),w=Math.round(i.width*sc),h=Math.round(i.height*sc),cv=document.createElement("canvas");cv.width=d%180===0?w:h;cv.height=d%180===0?h:w;const x=cv.getContext("2d")!;x.translate(cv.width/2,cv.height/2);x.rotate(d*Math.PI/180);x.drawImage(i,-w/2,-h/2,w,h);r(cv.toDataURL("image/jpeg",0.88))};i.src=s});
+  const shrink=(s:string):Promise<string>=>new Promise(r=>{const i=new Image();i.onload=()=>{const sc=Math.min(1,900/Math.max(i.width,i.height)),w=Math.round(i.width*sc),h=Math.round(i.height*sc),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d")!.drawImage(i,0,0,w,h);r(c.toDataURL("image/jpeg",0.72));};i.src=s;});
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;

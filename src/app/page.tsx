@@ -23,6 +23,7 @@ const KATALOG = {
 export default function EsnafMobilHome() {
     const [tab, setTab] = useState<"Kes" | "Gecmis" | "Gelen" | "Iptal" | "Ayar">("Gecmis");
   const [showBanner, setShowBanner] = useState(true);
+  const [subExpired, setSubExpired] = useState(false);
   const [gibUser, setGibUser] = useState("");
   const [gibPass, setGibPass] = useState("");
   const [taxRegime, setTaxRegime] = useState<"gercek" | "basit">("gercek");
@@ -58,7 +59,7 @@ export default function EsnafMobilHome() {
     const r = (localStorage.getItem("esnaffatura_regime") as "gercek" | "basit") || "gercek";
     const plk = localStorage.getItem("esnaffatura_plaka") || "";
     setGibUser(u); setGibPass(p); setTaxRegime(r); setPlakaNot(plk);
-        if (u && p) { setGibConnected(true); fetch("/api/gib/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser: u, gibPass: p }) }).then(r => r.json()).then(d => { if (d.success) setHistory(d.invoices || []); }).catch(() => {}); }
+        if (u && p) { setGibConnected(true); fetch("/api/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"register_login",gibUser:u})}).then(r=>r.json()).then(d=>{if(d.subscriber?.expires_at && new Date(d.subscriber.expires_at)<new Date()) setSubExpired(true);}).catch(()=>{}); fetch("/api/gib/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gibUser: u, gibPass: p }) }).then(r => r.json()).then(d => { if (d.success) setHistory(d.invoices || []); }).catch(() => {}); }
 
     
   }, []);
