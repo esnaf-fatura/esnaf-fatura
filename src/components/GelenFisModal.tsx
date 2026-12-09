@@ -64,7 +64,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
       if (dm) setTarih(`${dm[3]}-${dm[2]}-${dm[1]}`);
 
       const cleanText=text.replace(/(?:TOPKDV|KDV)[^\n]*/gi,"");const rawNums=Array.from(cleanText.matchAll(/(\d{1,3}(?:[.\s]\d{3})*|\d+)\s*[.,]\s*(\d{2})/g)).map((m:any)=>Number(m[1].replace(/[.\s]/g,"")+"."+m[2])).filter((n:number)=>n>0&&n<500000);const topMatch=cleanText.match(/(?:GENEL\s*TOPLAM|TOPLAM|NAKIT|NAKİT|KREDI|KREDİ)[\s\S]{0,60}?(\d{1,3}(?:[.\s]\d{3})*|\d+)\s*[.,]\s*(\d{2})/i);const bestAmt=topMatch?Number(topMatch[1].replace(/[.\s]/g,"")+"."+topMatch[2]):(rawNums.length>0?Math.max(...rawNums):0);if(bestAmt>0)setTutar(String(bestAmt));
-      setGibMsg(prev => prev.startsWith("✅") ? prev : "Fiş okundu, bilgileri kontrol edip kaydedin.");
+      setGibMsg(((prev:string)=>prev.startsWith("✅")?prev:"✅ Okundu")+" - "+text.slice(-140).replace(/\s+/g," "));
     } catch { setGibMsg("Fiş okunamadı, bilgileri elle girebilirsiniz."); }
     setScan(false);
   };
