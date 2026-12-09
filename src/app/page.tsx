@@ -3,6 +3,9 @@
 import { useState, useEffect } from "react";
 import GelenFisPanel from "../components/GelenFisModal";
 import GidenIptalPanel from "../components/GidenIptalPanel";
+import GibAyarForm from "../components/GibAyarForm";
+import YeniFaturaForm from "../components/YeniFaturaForm";
+
 
 const KATALOG = {
   yuk: [

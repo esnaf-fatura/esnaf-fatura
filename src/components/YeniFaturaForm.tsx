@@ -54,6 +54,19 @@ export default function YeniFaturaForm(p: any) {
       </div>
       <button type="button" onClick={() => faturaKes(true)} disabled={loading} style={{ width: "100%", padding: "11px", border: "2px solid #2563eb", borderRadius: "12px", background: "#eff6ff", color: "#1e3a8a", fontSize: "13px", fontWeight: 800, marginTop: "10px" }}>GİB TASLAK ÖNİZLE</button>
       <button type="button" onClick={() => faturaKes(false)} disabled={loading} style={{ width: "100%", padding: "14px", border: "none", borderRadius: "14px", background: "#16a34a", color: "#fff", fontSize: "16px", fontWeight: 900, marginTop: "8px" }}>{loading ? "GÖNDERİLİYOR..." : "FATURAYI KES VE GÖNDER"}</button>
-    </div>
+          {smsStep && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", zIndex: 50 }}>
+          <form onSubmit={onaylaSms} style={{ background: "#fff", borderRadius: "16px", padding: "18px", width: "100%", maxWidth: "360px" }}>
+            <b style={{ fontSize: "16px" }}>GİB SMS Onayı</b>
+            <p style={{ fontSize: "12px", color: "#475569" }}>{smsStep.maskedPhone} kodunu girin:</p>
+            <input type="text" inputMode="numeric" value={smsCode} onChange={e => setSmsCode(e.target.value)} placeholder="6 Haneli Kod" style={{ width: "100%", padding: "12px", border: "2px solid #144968", borderRadius: "10px", fontSize: "18px", textAlign: "center", marginBottom: "10px" }} required />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+              <button type="button" onClick={() => setSmsStep(null)} style={{ padding: "10px", borderRadius: "8px" }}>Vazgeç</button>
+              <button type="submit" disabled={loading} style={{ padding: "10px", borderRadius: "8px", border: "none", background: "#16a34a", color: "#fff", fontWeight: 800 }}>Onayla</button>
+            </div>
+          </form>
+        </div>
+      )}
+</div>
   );
 }
