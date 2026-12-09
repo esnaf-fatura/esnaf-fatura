@@ -66,6 +66,7 @@ export default function GelenFisPanel() {
     const clean = raw.replace(/\./g, "").replace(",", ".");
     return Number(clean) || 0;
   };
+  const rotImg=(s:string,d:number):Promise<string>=>new Promise<string>(r=>{const i=new Image();i.onload=()=>{const sc=Math.min(1,1100/Math.max(i.width,i.height)),w=Math.round(i.width*sc),h=Math.round(i.height*sc),cv=document.createElement("canvas");cv.width=d%180===0?w:h;cv.height=d%180===0?h:w;const x=cv.getContext("2d")!;x.translate(cv.width/2,cv.height/2);x.rotate(d*Math.PI/180);x.drawImage(i,-w/2,-h/2,w,h);r(cv.toDataURL("image/jpeg",0.88))};i.src=s});
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -76,7 +77,7 @@ export default function GelenFisPanel() {
       r.onload = () => setImg(String(r.result || ""));
       r.readAsDataURL(f);
 
-      const { data: { text } } = await Tesseract.recognize(f, "eng");
+      let text="";const u0:string=await new Promise<string>(rs=>{const fr=new FileReader();fr.onload=()=>rs(String(fr.result||""));fr.readAsDataURL(f);});for(const dg of [0,270,90]){const ru=await rotImg(u0,dg);const out=await Tesseract.recognize(ru,"eng");if(/\b\d{10,11}\b/.test(out.data.text)||/\d+[.,]\d{2}/.test(out.data.text)){text=out.data.text;break;}}
       const vknMatch = text.match(/(?:VKN|VD|VERGİ\s*NO|TCKN|V\.D\.)[^\d]{0,12}(\d[\d\s]{9,13})/i) || text.match(/\b(\d{10,11})\b/);
       if (vknMatch) {
         const cleanVkn = vknMatch[1].replace(/\D/g, "").slice(0, 11);
