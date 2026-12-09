@@ -76,7 +76,7 @@ export default function GelenFisPanel() {
       r.onload = () => setImg(String(r.result || ""));
       r.readAsDataURL(f);
 
-      const { data: { text } } = await Tesseract.recognize(f, "tur");
+      const { data: { text } } = await Tesseract.recognize(f, "eng");
       const vknMatch = text.match(/(?:VKN|VD|VERGİ\s*NO|TCKN|V\.D\.)[^\d]{0,12}(\d[\d\s]{9,13})/i) || text.match(/\b(\d{10,11})\b/);
       if (vknMatch) {
         const cleanVkn = vknMatch[1].replace(/\D/g, "").slice(0, 11);
