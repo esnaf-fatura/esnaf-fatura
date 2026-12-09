@@ -62,7 +62,7 @@ export default function AdminPanel() {
           <div><b style={{ fontSize: "18px" }}>Oda & Yönetici Paneli</b><div style={{ fontSize: "12px", opacity: 0.85 }}>Toplam {subs.length} Üye • {exps.length} Kayıtlı Gider Fişi</div></div>
           <div style={{ display: "flex", gap: "8px" }}>
             <button type="button" onClick={() => indirUyeExcel()} style={{ background: "#16a34a", color: "#fff", border: "none", padding: "9px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 800 }}>📊 Tüm Üyeler DBS Excel</button>
-            <button type="button" onClick={() => callApi({})} style={{ background: "rgba(255,255,255,0.2)", color: "#fff", border: "none", padding: "9px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>↻ Yenile</button>
+            <button type="button" onClick={() => callApi({})} style={{ background: "rgba(255,255,255,0.2)", color: "#fff", border: "none", padding: "9px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>↻ Yenile</button><button type="button" onClick={() => { setAuthed(false); setPass(""); setSubs([]); setExps([]); }} style={{ background: "#dc2626", color: "#fff", border: "none", padding: "9px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 800 }}>Çıkış Yap</button>
           </div>
         </div>
         <input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="GİB Kodu veya Plaka / Ünvan Ara..." style={{ width: "100%", padding: "11px 14px", borderRadius: "12px", border: "1px solid #cbd5e1", marginBottom: "12px", fontSize: "14px", background: "#fff" }} />

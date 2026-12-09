@@ -284,11 +284,12 @@ export default function EsnafMobilHome() {
     window.open("https://wa.me" + encodeURIComponent(mesaj), "_blank");
   };
 
-    return (
+    const cikisYap = () => { if (!confirm("GİB oturumundan çıkış yapmak istiyor musunuz?")) return; localStorage.removeItem("esnaffatura_gib_user"); localStorage.removeItem("esnaffatura_gib_pass"); setGibUser(""); setGibPass(""); setGibConnected(false); setHistory([]); setTab("Ayar"); };
+  return (
     <div style={{ minHeight: "100vh", background: "#eef2f6", color: "#0f172a", fontFamily: "sans-serif" }}>
       <div style={{ background: "#144968", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div><div style={{ fontSize: "19px", fontWeight: 900 }}>Esnaf Fatura</div><div style={{ fontSize: "11px", opacity: 0.85 }}>{plakaNot || "Cepten Hızlı GİB e-Arşiv"}</div></div>
-        <button type="button" onClick={() => setTab("Ayar")} style={{ padding: "5px 10px", borderRadius: "99px", border: "none", fontSize: "11px", fontWeight: 800, background: gibConnected ? "#dcfce7" : "#fef3c7", color: gibConnected ? "#166534" : "#92400e" }}>{gibConnected ? `● ${gibUser}` : "GİB Bağla"}</button>
+        <button type="button" onClick={() => setTab("Ayar")} style={{ padding: "5px 10px", borderRadius: "99px", border: "none", fontSize: "11px", fontWeight: 800, background: gibConnected ? "#dcfce7" : "#fef3c7", color: gibConnected ? "#166534" : "#92400e" }}>{gibConnected ? `● ${gibUser}` : "GİB Bağla"}</button>{gibConnected && <button type="button" onClick={cikisYap} style={{ marginLeft: "6px", padding: "5px 9px", borderRadius: "99px", border: "none", fontSize: "11px", fontWeight: 800, background: "#fee2e2", color: "#991b1b" }}>Çıkış</button>}
       </div>
 
       <div style={{ background: "#144968", color: "#fff", padding: "6px 8px 16px", borderBottomLeftRadius: "20px", borderBottomRightRadius: "20px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "4px", textAlign: "center" }}>
