@@ -63,14 +63,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
       const fm = text.match(/(?:FIS|FİŞ|FİS)\s*(?:NO|N0|NUMARASI)?\s*[:.-]?\s*(\d{1,8})/i);if(fm)setFisNo(fm[1]);const dm = text.match(/(\d{2})[./-](\d{2})[./-](20\d{2})/);
       if (dm) setTarih(`${dm[3]}-${dm[2]}-${dm[1]}`);
 
-      const topMatch = text.match(/(?:TOPLAM|GENEL\s*TOPLAM|TOP|ÖDENECEK|TUTAR)[^\d*]{0,18}\*?\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})/i);
-      if (topMatch) {
-        const val = parseTrNum(topMatch[1]);
-        if (val > 0) setTutar(String(val));
-      } else {
-        const allNums = [...text.matchAll(/\*?\s*(\d{1,3}(?:\.\d{3})*,\d{2})/g)].map(m => parseTrNum(m[1])).filter(n => n > 0 && n < 250000);
-        if (allNums.length > 0) setTutar(String(Math.max(...allNums)));
-      }
+      const cleanText=text.replace(/(?:TOPKDV|KDV)[^\n]*/gi,"");const rawNums=Array.from(cleanText.matchAll(/(\d{1,3}(?:[.\s]\d{3})*|\d+)\s*[.,]\s*(\d{2})/g)).map((m:any)=>Number(m[1].replace(/[.\s]/g,"")+"."+m[2])).filter((n:number)=>n>0&&n<500000);const topMatch=cleanText.match(/(?:GENEL\s*TOPLAM|TOPLAM|NAKIT|NAKİT|KREDI|KREDİ)[\s\S]{0,60}?(\d{1,3}(?:[.\s]\d{3})*|\d+)\s*[.,]\s*(\d{2})/i);const bestAmt=topMatch?Number(topMatch[1].replace(/[.\s]/g,"")+"."+topMatch[2]):(rawNums.length>0?Math.max(...rawNums):0);if(bestAmt>0)setTutar(String(bestAmt));
       setGibMsg(prev => prev.startsWith("✅") ? prev : "Fiş okundu, bilgileri kontrol edip kaydedin.");
     } catch { setGibMsg("Fiş okunamadı, bilgileri elle girebilirsiniz."); }
     setScan(false);
