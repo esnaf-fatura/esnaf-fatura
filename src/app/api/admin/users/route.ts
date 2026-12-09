@@ -69,7 +69,8 @@ export async function POST(req: Request) {
     }
 
     const list = await query(`SELECT * FROM esnaf_subscribers ORDER BY last_login_at DESC`);
-    return NextResponse.json({ success: true, subscribers: list.rows });
+    let expRows:any[]=[];try{const er=await query("SELECT id,gib_user,tarih,vkn,satici,gider_turu,tutar,kdv,fis_no FROM esnaf_expenses ORDER BY id DESC");expRows=er.rows;}catch{}
+    return NextResponse.json({ success: true, subscribers: list.rows, expenses: expRows });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
