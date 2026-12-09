@@ -1,4 +1,4 @@
-"use client";`nexport const dynamic = "force-dynamic";
+"use client";
 
 import { useState, useEffect, use } from "react";
 
