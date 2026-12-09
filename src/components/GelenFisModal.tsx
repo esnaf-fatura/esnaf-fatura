@@ -18,25 +18,52 @@ export default function GelenFisPanel() {
     try { setList(JSON.parse(localStorage.getItem("esnaffatura_expenses") || "[]")); } catch {}
   }, []);
 
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const r = new FileReader();
-    r.onload = () => setImg(String(r.result || ""));
-    r.readAsDataURL(f);
     setScan(true);
     try {
-      const { data: { text } } = await Tesseract.recognize(f, "tur");
+      const dataUrl: string = await new Promise((res) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || ""));
+        r.readAsDataURL(f);
+      });
+      setImg(dataUrl);
+
+      const processedUrl: string = await new Promise((res) => {
+        const im = new Image();
+        im.onload = () => {
+          const scale = Math.min(1, 1200 / Math.max(im.width, im.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(im.width * scale);
+          c.height = Math.round(im.height * scale);
+          const ctx = c.getContext("2d")!;
+          ctx.filter = "grayscale(100%) contrast(175%) brightness(108%)";
+          ctx.drawImage(im, 0, 0, c.width, c.height);
+          res(c.toDataURL("image/jpeg", 0.9));
+        };
+        im.src = dataUrl;
+      });
+
+      const { data: { text } } = await Tesseract.recognize(processedUrl, "tur");
       const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 2);
-      const ilk = lines.find(l => !/tarih|saat|fiş|no|vkn|vergi|kdv|toplam/i.test(l));
-      if (ilk) setSatici(ilk.slice(0, 40));
+      const firma = lines.find(l => /(A\.Ş|LTD|ŞTİ|PETROL|AKARYAKIT|TİC|SAN|MARKET|OTO|SERVİS)/i.test(l)) || lines.find(l => !/tarih|saat|fiş|no|vkn|vergi|kdv|toplam|teşekkür/i.test(l));
+      if (firma) setSatici(firma.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9\s.&-]/g, "").trim().slice(0, 40));
+
       const dm = text.match(/(\d{2})[./-](\d{2})[./-](20\d{2})/);
       if (dm) setTarih(`${dm[3]}-${dm[2]}-${dm[1]}`);
-      const tm = text.match(/(?:TOPLAM|TOP|ÖDENECEK)[^\d]{0,12}(\d{1,6}[.,]\d{2})/i);
-      if (tm) setTutar(tm[1].replace(",", "."));
+
+      const topMatch = text.match(/(?:TOPLAM|GENEL\s*TOPLAM|TOP|ÖDENECEK|TUTAR)[^\d*]{0,15}\*?(\d{1,6}[.,]\d{2})/i);
+      if (topMatch) {
+        setTutar(topMatch[1].replace(",", "."));
+      } else {
+        const starNums = [...text.matchAll(/\*(\d{1,6}[.,]\d{2})/g)].map(m => Number(m[1].replace(",", "."))).filter(n => n > 0 && n < 200000);
+        if (starNums.length > 0) setTutar(String(Math.max(...starNums)));
+      }
     } catch {}
     setScan(false);
   };
+
 
   const kaydet = (e: React.FormEvent) => {
     e.preventDefault();
