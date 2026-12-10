@@ -13,7 +13,8 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
   const [satici, setSatici] = useState("");
   const [giderTuru, setGiderTuru] = useState(GIDER_TURLERI[0]);
   const [tutar, setTutar] = useState("");
-  const [kdv, setKdv] = useState(20);
+  const isBasitMode = typeof window !== "undefined" && localStorage.getItem("esnaffatura_regime") === "basit";
+  const [kdv, setKdv] = useState(isBasitMode ? 0 : 20);
   const [tarih, setTarih] = useState(() => new Date().toISOString().split("T")[0]);
   const [img, setImg] = useState("");
   const [viewImg, setViewImg] = useState<string | null>(null);
@@ -98,7 +99,7 @@ export default function GelenFisPanel({ history = [] }: { history?: any[] }) {
             {gibMsg && <div style={{ fontSize: "11px", fontWeight: 700, color: "#144968", marginBottom: "6px" }}>{gibMsg}</div>}
             <input type="text" value={satici} onChange={e => setSatici(e.target.value)} placeholder="Resmi Satıcı Ünvanı" style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", marginBottom: "8px", fontSize: "13px", fontWeight: 700 }} required />
             <select value={giderTuru} onChange={e => setGiderTuru(e.target.value)} style={{ width: "100%", padding: "9px", border: "1px solid #144968", borderRadius: "8px", marginBottom: "8px", fontSize: "13px", fontWeight: 700 }}>{GIDER_TURLERI.map(g => <option key={g} value={g}>{g}</option>)}</select>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", marginBottom: "8px" }}><input type="number" step="0.01" value={tutar} onChange={e => setTutar(e.target.value)} placeholder="Tutar (TL)" style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", fontWeight: 800 }} required /><select value={kdv} onChange={e => setKdv(Number(e.target.value))} style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px" }}><option value={20}>%20 KDV</option><option value={10}>%10 KDV</option><option value={1}>%1 KDV</option><option value={0}>%0 KDV</option></select></div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", marginBottom: "8px" }}><input type="number" step="0.01" value={tutar} onChange={e => setTutar(e.target.value)} placeholder="Tutar (TL)" style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", fontWeight: 800 }} required />{!isBasitMode && <select value={kdv} onChange={e => setKdv(Number(e.target.value))} style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px" }}><option value={20}>%20 KDV</option><option value={10}>%10 KDV</option><option value={1}>%1 KDV</option><option value={0}>%0 KDV</option></select>}</div>
             <input type="date" value={tarih} onChange={e => setTarih(e.target.value)} style={{ width: "100%", padding: "9px", border: "1px solid #cbd5e1", borderRadius: "8px", marginBottom: "10px" }} />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}><button type="button" onClick={() => setOpen(false)} style={{ padding: "10px", borderRadius: "8px" }}>İptal</button><button type="submit" disabled={scan} style={{ padding: "10px", borderRadius: "8px", border: "none", background: "#16a34a", color: "#fff", fontWeight: 800 }}>Kaydet</button></div>
           </form>

@@ -38,10 +38,9 @@ export default function YeniFaturaForm(p: any) {
           <input type="number" inputMode="decimal" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} placeholder="Birim Fiyat" style={{ width: "100%", padding: "11px", border: "2px solid #cbd5e1", borderRadius: "12px", fontSize: "16px", fontWeight: 700 }} />
         </div>
       )}
-      <div style={{ marginTop: "8px", display: "flex", gap: "14px", fontSize: "13px", fontWeight: 700 }}>
+      {!isBasit && (<div style={{ marginTop: "8px", display: "flex", gap: "14px", fontSize: "13px", fontWeight: 700 }}>
         <span onClick={() => setKdvDahil(true)} style={{ cursor: "pointer" }}>{kdvDahil ? "🔘" : "⚪"} KDV Dahil</span>
-        <span onClick={() => setKdvDahil(false)} style={{ cursor: "pointer" }}>{!kdvDahil ? "🔘" : "⚪"} KDV Hariç</span>
-      </div>
+        <span onClick={() => setKdvDahil(false)} style={{ cursor: "pointer" }}>{!kdvDahil ? "🔘" : "⚪"} KDV Hariç</span></div>)}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px", marginTop: "8px" }}>
         {(["nakit", "kart", "havale"] as const).map(pm => (
           <button key={pm} type="button" onClick={() => setPay(pm)} style={{ padding: "8px", border: "2px solid #cbd5e1", borderRadius: "10px", background: pay === pm ? "#1e3a8a" : "#f8fafc", color: pay === pm ? "#fff" : "#0f172a", fontWeight: 800, fontSize: "12px" }}>{pm.toUpperCase()}</button>
@@ -49,7 +48,7 @@ export default function YeniFaturaForm(p: any) {
       </div>
       <div style={{ background: "#0f172a", color: "#fff", borderRadius: "14px", padding: "12px", marginTop: "10px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}><span>Matrah:</span><b>{matrah.toFixed(2)} TL</b></div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}><span>KDV (%{isBasit ? 0 : h.kdv}):</span><b>{kdv.toFixed(2)} TL</b></div>
+        {!isBasit && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}><span>KDV (%{h.kdv}):</span><b>{kdv.toFixed(2)} TL</b></div>}
         {tevAktif && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", color: "#fbbf24" }}><span>Tevkifat:</span><b>-{tev.toFixed(2)} TL</b></div>}
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "19px", fontWeight: 900, borderTop: "1px solid rgba(255,255,255,.2)", paddingTop: "6px", marginTop: "6px", color: "#38bdf8" }}><span>ÖDENECEK:</span><span>{odenecek.toFixed(2)} TL</span></div>
       </div>
