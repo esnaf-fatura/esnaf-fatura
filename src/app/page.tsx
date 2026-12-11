@@ -292,12 +292,12 @@ export default function EsnafMobilHome() {
   if (!entered) return <Tanitim />;
   return (
     <div style={{ minHeight: "100vh", background: "#eef2f6", color: "#0f172a", fontFamily: "sans-serif" }}>
-      <div style={{ background: "#144968", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ background: "#13315C", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div><div style={{ fontSize: "19px", fontWeight: 900 }}>Esnaf Fatura</div><div style={{ fontSize: "11px", opacity: 0.85 }}>{plakaNot || "Cepten Hızlı GİB e-Arşiv"}</div></div>
         <ProfilMenu gibUser={gibUser} gibConnected={gibConnected} onAyar={() => setTab("Ayar")} onCikis={cikisYap} onExcel={() => setTab("Gelen")} />
       </div>
 
-      <div style={{ background: "#144968", color: "#fff", padding: "6px 8px 16px", borderBottomLeftRadius: "20px", borderBottomRightRadius: "20px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "4px", textAlign: "center" }}>
+      <div style={{ background: "#13315C", color: "#fff", padding: "6px 8px 16px", borderBottomLeftRadius: "20px", borderBottomRightRadius: "20px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "4px", textAlign: "center" }}>
         <button type="button" onClick={() => setTab("Gelen")} style={{ background: tab === "Gelen" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", borderRight: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>↓<br/>Gelen<br/>Faturalar</button>
         <button type="button" onClick={() => { setTab("Gecmis"); if (history.length === 0) yukleGecmis(); }} style={{ background: tab === "Gecmis" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", borderRight: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>↑<br/>Giden<br/>Faturalar</button>
         <button type="button" onClick={() => setTab("Kes")} style={{ background: tab === "Kes" ? "rgba(255,255,255,0.16)" : "transparent", border: "none", borderRight: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "7px 2px", borderRadius: "10px", fontSize: "12px", fontWeight: 700 }}>＋<br/>Yeni<br/>Fatura</button>
@@ -307,7 +307,7 @@ export default function EsnafMobilHome() {
       <div style={{ maxWidth: "480px", margin: "0 auto", padding: "12px 12px 95px" }}>
         {showBanner && (
           <div style={{ background: "#fff", border: "1px solid #cbd5e1", borderRadius: "14px", padding: "10px 12px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "10px" }}>
-            <div style={{ background: "#144968", color: "#fff", fontWeight: 900, fontSize: "12px", padding: "9px 8px", borderRadius: "10px" }}>GİB</div>
+            <div style={{ background: "#13315C", color: "#fff", fontWeight: 900, fontSize: "12px", padding: "9px 8px", borderRadius: "10px" }}>GİB</div>
             <div style={{ fontSize: "11.5px", color: "#334155", flex: 1 }}><b>1 Ocak 2027 Geçişi:</b> Kestiğiniz faturaların 7 günlük iptal süresini ve gider ÖKC fişlerinizi haftalık kontrol etmeyi unutmayın.</div>
             <button type="button" onClick={() => setShowBanner(false)} style={{ background: "none", border: "none", color: "#94a3b8", fontSize: "16px", fontWeight: 700 }}>✕</button>
           </div>
@@ -329,13 +329,13 @@ export default function EsnafMobilHome() {
         {tab === "Kes" && <YeniFaturaForm history={history} KATALOG={KATALOG} grup={grup} setGrup={setGrup} idx={idx} setIdx={setIdx} isBasit={isBasit} h={h} vkn={vkn} setVkn={setVkn} sorgulaVkn={sorgulaVkn} aliciStatus={aliciStatus} aliciTitle={aliciTitle} setAliciTitle={setAliciTitle} invoiceDate={invoiceDate} setInvoiceDate={setInvoiceDate} customDesc={customDesc} setCustomDesc={setCustomDesc} calcMode={calcMode} setCalcMode={setCalcMode} rawAmount={rawAmount} setRawAmount={setRawAmount} qty={qty} setQty={setQty} unitPrice={unitPrice} setUnitPrice={setUnitPrice} kdvDahil={kdvDahil} setKdvDahil={setKdvDahil} extraLines={extraLines} setExtraLines={setExtraLines} pay={pay} setPay={setPay} matrah={matrah} kdv={kdv} tevAktif={tevAktif} tev={tev} odenecek={odenecek} faturaKes={faturaKes} loading={loading} smsStep={smsStep} setSmsStep={setSmsStep} smsCode={smsCode} setSmsCode={setSmsCode} onaylaSms={onaylaSms} previewInvoice={previewInvoice} setPreviewInvoice={setPreviewInvoice} />}
         {tab === "Ayar" && <GibAyarForm gibUser={gibUser} setGibUser={setGibUser} gibPass={gibPass} setGibPass={setGibPass} taxRegime={taxRegime} setTaxRegime={setTaxRegime} plakaNot={plakaNot} setPlakaNot={setPlakaNot} ayarKaydet={ayarKaydet} ayarMsg={ayarMsg} />}
       <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1px solid #e2e8f0", display: "grid", gridTemplateColumns: "1fr 1fr 72px 1fr 1fr", alignItems: "center", padding: "6px 4px 10px", zIndex: 30 }}>
-        <button type="button" onClick={() => { setTab("Gecmis"); if (history.length === 0) yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Gecmis" ? "#144968" : "#64748b" }}>🏠<br/>Gidenler</button>
-        <button type="button" onClick={() => setTab("Gelen")} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Gelen" ? "#144968" : "#64748b" }}>📷<br/>Gelen/Fiş</button>
+        <button type="button" onClick={() => { setTab("Gecmis"); if (history.length === 0) yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Gecmis" ? "#13315C" : "#64748b" }}>🏠<br/>Gidenler</button>
+        <button type="button" onClick={() => setTab("Gelen")} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Gelen" ? "#13315C" : "#64748b" }}>📷<br/>Gelen/Fiş</button>
         <div style={{ display: "flex", justifyContent: "center", marginTop: "-24px" }}>
-          <button type="button" onClick={() => setTab("Kes")} style={{ width: "54px", height: "54px", borderRadius: "50%", border: "4px solid #fff", background: "#2196f3", color: "#fff", fontSize: "26px", fontWeight: 700, boxShadow: "0 4px 12px rgba(33,150,243,0.45)" }}>+</button>
+          <button type="button" onClick={() => setTab("Kes")} style={{ width: "54px", height: "54px", borderRadius: "50%", border: "4px solid #fff", background: "#00A859", color: "#fff", fontSize: "26px", fontWeight: 700, boxShadow: "0 4px 12px rgba(33,150,243,0.45)" }}>+</button>
         </div>
-        <button type="button" onClick={() => { setTab("Iptal"); if (history.length === 0) yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Iptal" ? "#144968" : "#64748b" }}>⊗<br/>İptal</button>
-        <button type="button" onClick={() => setTab("Ayar")} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Ayar" ? "#144968" : "#64748b" }}>⚙️<br/>GİB Ayar</button>
+        <button type="button" onClick={() => { setTab("Iptal"); if (history.length === 0) yukleGecmis(); }} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Iptal" ? "#13315C" : "#64748b" }}>⊗<br/>İptal</button>
+        <button type="button" onClick={() => setTab("Ayar")} style={{ background: "none", border: "none", fontSize: "11px", fontWeight: 800, color: tab === "Ayar" ? "#13315C" : "#64748b" }}>⚙️<br/>GİB Ayar</button>
       </div>
     </div>
 </div>
