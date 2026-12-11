@@ -293,7 +293,7 @@ export default function EsnafMobilHome() {
   return (
     <div style={{ minHeight: "100vh", background: "#eef2f6", color: "#0f172a", fontFamily: "sans-serif" }}>
       <div style={{ background: "#13315C", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div><div style={{ fontSize: "19px", fontWeight: 900 }}>Esnaf Fatura</div><div style={{ fontSize: "11px", opacity: 0.85 }}>{plakaNot || "Cepten Hızlı GİB e-Arşiv"}</div></div>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}><div style={{ background: "#fff", borderRadius: "10px", padding: "4px 8px" }}><img src="/logo.png" alt="Esnaf Fatura" style={{ height: "36px", width: "auto", objectFit: "contain", display: "block" }} /></div><div style={{ fontSize: "11.5px", opacity: 0.9, fontWeight: 600 }}>{plakaNot || "Cepten Hızlı e-Arşiv"}</div></div>
         <ProfilMenu gibUser={gibUser} gibConnected={gibConnected} onAyar={() => setTab("Ayar")} onCikis={cikisYap} onExcel={() => setTab("Gelen")} />
       </div>
 
