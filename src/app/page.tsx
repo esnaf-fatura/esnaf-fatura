@@ -292,7 +292,7 @@ export default function EsnafMobilHome() {
   if (!entered) return <Tanitim />;
   return (
     <div style={{ minHeight: "100vh", background: "#eef2f6", color: "#0f172a", fontFamily: "sans-serif" }}>
-      <div style={{ background: "#13315C", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ background: "#13315C", color: "#fff", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", maxWidth: "100%", boxSizing: "border-box", flexWrap: "wrap", gap: "8px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}><div style={{ background: "#fff", borderRadius: "10px", padding: "4px 8px" }}><img src="/logo.png" alt="Esnaf Fatura" style={{ height: "36px", width: "auto", objectFit: "contain", display: "block" }} /></div><div style={{ fontSize: "11.5px", opacity: 0.9, fontWeight: 600 }}>{plakaNot || "Cepten Hızlı e-Arşiv"}</div></div>
         <ProfilMenu gibUser={gibUser} gibConnected={gibConnected} onAyar={() => setTab("Ayar")} onCikis={cikisYap} onExcel={() => setTab("Gelen")} />
       </div>
@@ -308,7 +308,7 @@ export default function EsnafMobilHome() {
         {showBanner && (
           <div style={{ background: "#fff", border: "1px solid #cbd5e1", borderRadius: "14px", padding: "10px 12px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "10px" }}>
             <div style={{ background: "#13315C", color: "#fff", fontWeight: 900, fontSize: "12px", padding: "9px 8px", borderRadius: "10px" }}>GİB</div>
-            <div style={{ fontSize: "11.5px", color: "#334155", flex: 1 }}><b>1 Ocak 2027 Geçişi:</b> Kestiğiniz faturaların 7 günlük iptal süresini ve gider ÖKC fişlerinizi haftalık kontrol etmeyi unutmayın.</div>
+            <div style={{ fontSize: "11.5px", color: "#334155", flex: 1 }}><b>Dijital Dönüşüm Hatırlatması:</b> Kestiğiniz faturaların 7 günlük iptal süresini ve gider fişlerinizi düzenli kontrol ederek ay sonu raporunuzu tek tuşla hazırlayın.</div>
             <button type="button" onClick={() => setShowBanner(false)} style={{ background: "none", border: "none", color: "#94a3b8", fontSize: "16px", fontWeight: 700 }}>✕</button>
           </div>
         )}
