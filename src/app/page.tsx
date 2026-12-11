@@ -1,4 +1,5 @@
 "use client";
+import Tanitim from "./tanitim/page";
 
 import { useState, useEffect } from "react";
 import GelenFisPanel from "../components/GelenFisModal";
@@ -22,6 +23,8 @@ const KATALOG = {
 };
 
 export default function EsnafMobilHome() {
+  const [entered, setEntered] = useState(false);
+  useEffect(() => { if (typeof window !== "undefined" && (window.location.search.includes("app=1") || localStorage.getItem("esnaffatura_gib_user"))) setEntered(true); }, []);
     const [tab, setTab] = useState<"Kes" | "Gecmis" | "Gelen" | "Iptal" | "Ayar">("Gecmis");
   const [showBanner, setShowBanner] = useState(true);
   const [subExpired, setSubExpired] = useState(false);
@@ -286,6 +289,7 @@ export default function EsnafMobilHome() {
   };
 
     const cikisYap = () => { if (!confirm("GİB oturumundan çıkış yapmak istiyor musunuz?")) return; localStorage.removeItem("esnaffatura_gib_user"); localStorage.removeItem("esnaffatura_gib_pass"); setGibUser(""); setGibPass(""); setGibConnected(false); setHistory([]); setTab("Ayar"); };
+  if (!entered) return <Tanitim />;
   return (
     <div style={{ minHeight: "100vh", background: "#eef2f6", color: "#0f172a", fontFamily: "sans-serif" }}>
       <div style={{ background: "#144968", color: "#fff", padding: "14px 16px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
